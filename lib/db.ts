@@ -111,8 +111,11 @@ const SCHEMA = [
   )`,
   `ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_type_check`,
   `ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_type_check2`,
-  `ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_type_check3`,
-  `ALTER TABLE properties ADD CONSTRAINT properties_type_check3 CHECK (type IN ('casa','departamento','terreno','local','cuarto','bodega','huerta','hotel','posada','cabana','hostal','glamping'))`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'properties_type_check3') THEN
+      ALTER TABLE properties ADD CONSTRAINT properties_type_check3 CHECK (type IN ('casa','departamento','terreno','local','cuarto','bodega','huerta','hotel','posada','cabana','hostal','glamping'));
+    END IF;
+  EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
   `CREATE TABLE IF NOT EXISTS colonia_content (
     colonia_slug TEXT PRIMARY KEY,
     name         TEXT NOT NULL,

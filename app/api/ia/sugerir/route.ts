@@ -115,7 +115,9 @@ SI LA OPERACIÓN ES "Hospedaje" (estancias por noche; el que lee es un viajero o
 type Draft = { titulo?: string; descripcion?: string; preguntas?: string[] };
 
 function tag(s: string, name: string): string | undefined {
-  return s.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "i"))?.[1]?.trim() || undefined;
+  // El cierre es opcional: si la respuesta se corta o el modelo omite la etiqueta final, se toma hasta la siguiente etiqueta o el final.
+  const m = s.match(new RegExp(`<${name}>([\\s\\S]*?)(?:</${name}>|<(?:titulo|descripcion|pregunta)>|$)`, "i"));
+  return m?.[1]?.trim() || undefined;
 }
 function parseDraft(out: string): Draft | null {
   const titulo = tag(out, "titulo"), descripcion = tag(out, "descripcion");
@@ -175,7 +177,7 @@ export async function POST(req: Request) {
 
   async function generate(fixes?: string[]): Promise<Draft | null> {
     const extra = fixes?.length ? `\n<correcciones>\nTu borrador anterior tuvo estos problemas; corrígelos sin añadir hechos nuevos:\n${fixes.map((f) => `- ${f}`).join("\n")}\n</correcciones>` : "";
-    const out = await callClaude({ system, content: [...photoBlocks, { type: "text", text: sourceText + extra }], maxTokens: 1400, timeoutMs: 25_000 });
+    const out = await callClaude({ system, content: [...photoBlocks, { type: "text", text: sourceText + extra }], maxTokens: 2200, timeoutMs: 30_000 });
     const draft = parseDraft(out);
     if (!draft?.titulo || !draft?.descripcion) console.error("ia/sugerir: respuesta no interpretable:", out.slice(0, 600));
     return draft;
@@ -204,7 +206,8 @@ export async function POST(req: Request) {
       descripcion: sanitize(String(j.descripcion)).slice(0, 3000),
       preguntas: Array.isArray(j.preguntas) ? j.preguntas.map((q) => sanitize(String(q))).filter(Boolean).slice(0, 4) : [],
     });
-  } catch {
+  } catch (e) {
+    console.error("ia/sugerir falló:", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     return NextResponse.json({ error: "El asistente no respondió. Intenta de nuevo en un momento." }, { status: 502 });
   }
 }

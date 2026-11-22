@@ -31,6 +31,7 @@ export async function callClaude(opts: { system: string; content: Block[]; maxTo
   }
   const j = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: unknown };
   const text = (j.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
+  if (j.stop_reason === "max_tokens") console.warn("IA cortada por max_tokens:", JSON.stringify({ model: AI_MODEL, maxTokens: opts.maxTokens, usage: j.usage }));
   if (!text) {
     console.error("IA respuesta sin texto:", JSON.stringify({ model: AI_MODEL, stop_reason: j.stop_reason, blocks: (j.content ?? []).map((b) => b.type), usage: j.usage }));
     throw new Error("IA vacía");
