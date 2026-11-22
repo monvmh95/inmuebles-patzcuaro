@@ -3,19 +3,21 @@ import { sha256 } from "./util";
 
 const API = process.env.ANTHROPIC_API_URL || "https://api.anthropic.com/v1/messages";
 export const AI_MODEL = process.env.AI_MODEL || "claude-haiku-5-5";
+/** Modelo para redactar anuncios (más capaz que el de tareas cortas). */
+export const COPY_MODEL = process.env.AI_COPY_MODEL || "claude-sonnet-5-5";
 export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 type Block = { type: "text"; text: string } | { type: "image"; source: { type: "url"; url: string } };
 
 /** Llamada mínima a la API de Anthropic. Lanza error si falla, tarda demasiado o regresa vacío. */
-export async function callClaude(opts: { system: string; content: Block[]; maxTokens: number; timeoutMs?: number }): Promise<string> {
+export async function callClaude(opts: { system: string; content: Block[]; maxTokens: number; timeoutMs?: number; model?: string }): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("IA no configurada");
   const post = (extra: Record<string, unknown>) =>
     fetch(API, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: opts.maxTokens, system: opts.system, messages: [{ role: "user", content: opts.content }], ...extra }),
+      body: JSON.stringify({ model: opts.model ?? AI_MODEL, max_tokens: opts.maxTokens, system: opts.system, messages: [{ role: "user", content: opts.content }], ...extra }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
     });
   // Sin razonamiento interno: es redacción corta y el razonamiento puede gastar todo el límite de salida y dejar el texto vacío.
