@@ -6,11 +6,11 @@ import { compressPhoto } from "@/lib/compress";
 import { MAX_PHOTOS } from "@/lib/config";
 
 export type MyItem = {
-  slug: string; title: string; description: string; price: number | null; whatsapp: string; status: string; operation: string;
+  slug: string; title: string; description: string; price: number | null; currency: string; whatsapp: string; status: string; operation: string;
   views: number; wa_clicks: number; photo: string | null; photos: string[]; expires: string; edited: boolean; blocked: string[];
 };
-const STATUS: Record<string, string> = { pending: "En revisión", approved: "Publicado", rejected: "No aprobado", archived: "Dado de baja" };
-const money = (n: number | null, op: string) => (n == null ? "Precio a tratar" : `$${n.toLocaleString("en-US")} MXN${op === "renta" ? " /mes" : op === "hospedaje" ? " /noche" : ""}`);
+const STATUS: Record<string, string> = { pending: "En revisión", approved: "Publicado", rejected: "No aprobado", archived: "Dado de baja", sold: "Vendido", rented: "Rentado" };
+const money = (n: number | null, op: string, cur = "MXN") => (n == null ? "Precio a tratar" : `$${n.toLocaleString("en-US")} ${cur}${op === "renta" ? " /mes" : op === "hospedaje" ? " /noche" : ""}`);
 
 function Card({ it }: { it: MyItem }) {
   const router = useRouter();
@@ -21,6 +21,7 @@ function Card({ it }: { it: MyItem }) {
   const [desc, setDesc] = useState(it.description);
   const [price, setPrice] = useState(it.price == null ? "" : String(it.price));
   const [wa, setWa] = useState(it.whatsapp);
+  const [cur, setCur] = useState(it.currency === "USD" ? "USD" : "MXN");
   const [photos, setPhotos] = useState<string[]>(it.photos ?? []);
   const [uploading, setUploading] = useState(false);
   const photosChanged = JSON.stringify(photos) !== JSON.stringify(it.photos ?? []);
@@ -45,20 +46,20 @@ function Card({ it }: { it: MyItem }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
-    const res = await fetch(`/api/cuenta/anuncios/${it.slug}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: desc, price, whatsapp: wa, photos }) });
+    const res = await fetch(`/api/cuenta/anuncios/${it.slug}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: desc, price, currency: cur, whatsapp: wa, photos }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setMsg(j.error || "No se pudo guardar.");
     const added = photos.some((u) => !(it.photos ?? []).includes(u));
     setEditing(false); setMsg(it.status === "rejected" ? "Listo, lo mandamos a revisión otra vez." : added && it.status === "approved" ? "Cambios guardados. Como agregaste fotos nuevas, las revisamos antes de mostrar el anuncio otra vez." : "Cambios guardados."); router.refresh();
   }
-  async function act(action: "renew" | "archive") {
+  async function act(action: "renew" | "archive" | "sold" | "rented" | "reopen") {
     if (action === "archive" && !confirm("¿Dar de baja este anuncio? Dejará de mostrarse.")) return;
     setBusy(true); setMsg("");
     const res = await fetch(`/api/cuenta/anuncios/${it.slug}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
     setBusy(false);
     if (!res.ok) return setMsg("No se pudo completar la acción.");
-    setMsg(action === "renew" ? "Listo: seguirá visible 90 días más." : "Anuncio dado de baja."); router.refresh();
+    setMsg(action === "renew" ? "Listo: seguirá visible 90 días más." : action === "sold" ? "Marcado como vendido. La ficha sigue visible 90 días con su etiqueta." : action === "rented" ? "Marcado como rentado. La ficha sigue visible 90 días con su etiqueta." : action === "reopen" ? "Volvió a publicarse." : "Anuncio dado de baja."); router.refresh();
   }
   async function copyLink() {
     const url = `${window.location.origin}/propiedad/${it.slug}`;
@@ -95,7 +96,7 @@ function Card({ it }: { it: MyItem }) {
         <div className="stack" style={{ gap: 4 }}>
           <strong>{it.title}</strong>
           <span className={`my-status my-${it.status}`}>{STATUS[it.status] ?? it.status}</span>
-          <span className="muted small">{money(it.price, it.operation)}</span>
+          <span className="muted small">{money(it.price, it.operation, it.currency)}</span>
         </div>
       </div>
       <div className="stats my-stats">
@@ -109,6 +110,8 @@ function Card({ it }: { it: MyItem }) {
         {it.status === "approved" && <button className="btn btn-small" onClick={copyLink}>Copiar enlace para compartir</button>}
         {it.status === "approved" && <a className="btn btn-small btn-ghost" href={`/propiedad/${it.slug}`}>Ver anuncio</a>}
         {live && <button className="btn btn-small" disabled={busy} onClick={() => act("renew")}>Sigue disponible</button>}
+        {it.status === "approved" && it.operation !== "hospedaje" && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => act(it.operation === "renta" ? "rented" : "sold")}>{it.operation === "renta" ? "Ya se rentó" : "Ya se vendió"}</button>}
+        {(it.status === "sold" || it.status === "rented") && <button className="btn btn-small" disabled={busy} onClick={() => act("reopen")}>Volver a publicar</button>}
         {it.operation === "hospedaje" && it.status !== "archived" && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => setCalOpen((v) => !v)}>{calOpen ? "Cerrar calendario" : "Calendario"}</button>}
         {it.status !== "archived" && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => setEditing((v) => !v)}>{editing ? "Cerrar" : "Editar"}</button>}
         {live && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => act("archive")}>Ya se rentó / vendió</button>}
@@ -124,8 +127,8 @@ function Card({ it }: { it: MyItem }) {
       {editing && (
         <form onSubmit={save} className="form stack my-edit">
           <label>Título<input value={title} onChange={(e) => setTitle(e.target.value)} minLength={8} maxLength={90} required /></label>
-          <label>Precio (MXN)<input inputMode="numeric" value={price ? Number(price).toLocaleString("en-US") : ""} onChange={(e) => setPrice(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))} placeholder="Vacío = a tratar" />
-            <small className="muted">{price ? `= $${Number(price).toLocaleString("en-US")} MXN` : "Aparecerá como “Precio a tratar”."}</small></label>
+          <label>Precio <select value={cur} onChange={(e) => setCur(e.target.value)} aria-label="Moneda"><option value="MXN">MXN</option><option value="USD">USD</option></select><input inputMode="numeric" value={price ? Number(price).toLocaleString("en-US") : ""} onChange={(e) => setPrice(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))} placeholder="Vacío = a tratar" />
+            <small className="muted">{price ? `= $${Number(price).toLocaleString("en-US")} ${cur}` : "Aparecerá como “Precio a tratar”."}</small></label>
           <label>WhatsApp<input value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" required /></label>
           <fieldset className="photo-edit">
             <legend>Fotos ({photos.length} de {MAX_PHOTOS})</legend>

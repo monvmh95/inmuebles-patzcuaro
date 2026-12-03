@@ -32,7 +32,7 @@ export default function MapView({ points }: { points: MapPoint[] }) {
         const lng = p.lng + ((((h >> 7) % 100) / 100) - 0.5) * GEO_GRID * 0.6;
         const icon = L.divIcon({
           className: "",
-          html: `<span class="map-pin map-pin-${p.operation}">${shortPrice(p.price, lang)}</span>`,
+          html: `<span class="map-pin map-pin-${p.operation}">${shortPrice(p.price, lang, p.currency)}</span>`,
           iconSize: [0, 0],
         });
         const m = L.marker([lat, lng], { icon, title: p.title }).addTo(map);
@@ -47,7 +47,7 @@ export default function MapView({ points }: { points: MapPoint[] }) {
         a.href = localizePath(lang, `/propiedad/${p.slug}`);
         a.textContent = p.title;
         const price = document.createElement("strong");
-        price.textContent = formatPrice(p.price, p.operation, lang);
+        price.textContent = formatPrice(p.price, p.operation, lang, p.currency);
         const meta = document.createElement("span");
         meta.textContent = `${typeLabel(lang, p.type)} · ${opLabel(lang, p.operation)} · ${p.colonia}`;
         box.append(price, a, meta);

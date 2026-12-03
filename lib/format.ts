@@ -1,13 +1,16 @@
 // Funciones puras, seguras para usar también en el navegador (sin módulos de Node).
 
-export function formatPrice(price: number | null, operation: string, lang: "es" | "en" = "es"): string {
+export function formatPrice(price: number | null, operation: string, lang: "es" | "en" = "es", currency: string = "MXN"): string {
+  const cur = currency === "USD" ? "USD" : "MXN";
   if (lang === "en") {
     if (price == null) return "Price negotiable";
-    const n = `$${new Intl.NumberFormat("en-US").format(price)} MXN`;
+    const n = `$${new Intl.NumberFormat("en-US").format(price)} ${cur}`;
     return operation === "renta" ? `${n} /month` : operation === "hospedaje" ? `from ${n} /night` : n;
   }
   if (price == null) return "Precio a tratar";
-  const n = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(price);
+  const n = cur === "USD"
+    ? `US$${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 }).format(price)} USD`
+    : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(price);
   return operation === "renta" ? `${n} /mes` : operation === "hospedaje" ? `desde ${n} /noche` : n;
 }
 
@@ -41,9 +44,10 @@ export function pricePerM2(p: { price: number | null; operation: string; type: s
 }
 
 /** Precio corto para pines de mapa: $6.5k, $1.2M. */
-export function shortPrice(price: number | null, lang: "es" | "en" = "es"): string {
+export function shortPrice(price: number | null, lang: "es" | "en" = "es", currency: string = "MXN"): string {
   if (price == null) return lang === "en" ? "Ask" : "Tratar";
-  if (price >= 1_000_000) return `$${(price / 1_000_000).toFixed(price % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (price >= 1_000) return `$${(price / 1_000).toFixed(price % 1_000 === 0 ? 0 : 1)}k`;
-  return `$${price}`;
+  const c = currency === "USD" ? "US$" : "$";
+  if (price >= 1_000_000) return `${c}${(price / 1_000_000).toFixed(price % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (price >= 1_000) return `${c}${(price / 1_000).toFixed(price % 1_000 === 0 ? 0 : 1)}k`;
+  return `${c}${price}`;
 }

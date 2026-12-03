@@ -4,7 +4,7 @@ export type Lang = "es" | "en";
 
 const TOP: [string, string][] = [
   ["renta", "rent"], ["venta", "sale"], ["traspaso", "transfer"], ["hospedaje", "lodging"], ["propiedad", "property"], ["publicar", "publish"],
-  ["mapa", "map"], ["favoritos", "favorites"], ["verificacion", "verification"], ["guias", "guides"], ["colonias", "neighborhoods"], ["eventos", "events"],
+  ["mapa", "map"], ["favoritos", "favorites"], ["verificacion", "verification"], ["guias", "guides"], ["colonias", "neighborhoods"], ["eventos", "events"], ["inmobiliarias", "agencies"],
 ];
 const TYPES_: [string, string][] = [
   ["casas", "houses"], ["departamentos", "apartments"], ["terrenos", "land"], ["locales", "commercial"],

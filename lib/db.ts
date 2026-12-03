@@ -51,6 +51,35 @@ const SCHEMA = [
   `ALTER TABLE properties ADD COLUMN IF NOT EXISTS lake_view BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE properties ADD COLUMN IF NOT EXISTS land_dims TEXT`,
   `ALTER TABLE properties ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ`,
+  `ALTER TABLE properties ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MXN'`,
+  `ALTER TABLE properties ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ`,
+  `ALTER TABLE properties ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ`,
+  `ALTER TABLE properties ADD COLUMN IF NOT EXISTS parking INTEGER`,
+  `ALTER TABLE properties ADD COLUMN IF NOT EXISTS agency_id BIGINT`,
+  `ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_status_check`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'properties_status_check2') THEN
+      ALTER TABLE properties ADD CONSTRAINT properties_status_check2 CHECK (status IN ('pending','approved','rejected','archived','sold','rented'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'properties_currency_check') THEN
+      ALTER TABLE properties ADD CONSTRAINT properties_currency_check CHECK (currency IN ('MXN','USD'));
+    END IF;
+  EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+  `CREATE TABLE IF NOT EXISTS agencies (
+    id             BIGSERIAL PRIMARY KEY,
+    slug           TEXT UNIQUE NOT NULL,
+    name           TEXT NOT NULL,
+    logo_url       TEXT,
+    description_es TEXT NOT NULL DEFAULT '',
+    description_en TEXT NOT NULL DEFAULT '',
+    whatsapp       TEXT,
+    email          TEXT,
+    website        TEXT,
+    verified_at    TIMESTAMPTZ,
+    plan           TEXT NOT NULL DEFAULT 'free',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_properties_agency ON properties (agency_id)`,
   `CREATE TABLE IF NOT EXISTS accounts (
     email_norm    TEXT PRIMARY KEY,
     email         TEXT NOT NULL,

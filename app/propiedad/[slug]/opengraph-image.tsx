@@ -26,7 +26,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             {p ? `${opLabel(lang, p.operation)} · ${p.colonia}` : "Pátzcuaro, Michoacán"}
           </div>
           <div style={{ display: "flex", fontSize: 58, fontWeight: 800, lineHeight: 1.1, marginTop: 8 }}>{title.slice(0, 70)}</div>
-          <div style={{ display: "flex", fontSize: 50, fontWeight: 800, color: "#fff", marginTop: 8 }}>{p ? formatPrice(p.price, p.operation, lang) : ""}</div>
+          <div style={{ display: "flex", fontSize: 50, fontWeight: 800, color: "#fff", marginTop: 8 }}>{p ? formatPrice(p.price, p.operation, lang, p.currency) : ""}</div>
           <div style={{ display: "flex", fontSize: 26, color: "#cdbdaa", marginTop: 8 }}>Inmuebles Pátzcuaro</div>
         </div>
       </div>

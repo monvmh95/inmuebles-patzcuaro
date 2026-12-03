@@ -17,7 +17,7 @@ type Row = {
   verified_at?: string | null;
   id: number; slug: string; title: string; description: string; operation: keyof typeof OPERATIONS; type: keyof typeof TYPES;
   price: number | null; colonia: string; whatsapp: string; email: string | null; photos: string[]; status: string;
-  views: number; wa_clicks: number; created_at: string; confirmed_at: string; owner_kind: string;
+  views: number; wa_clicks: number; created_at: string; confirmed_at: string; owner_kind: string; currency: "MXN" | "USD";
 };
 
 export default async function Admin({ searchParams }: { searchParams?: Promise<{ borrado?: string; sesion?: string; acceso?: string }> }) {
@@ -101,7 +101,7 @@ export default async function Admin({ searchParams }: { searchParams?: Promise<{
             </div>
             <div className="stack">
               <strong>{p.title}</strong>
-              <div className="small muted">{OPERATIONS[p.operation].label} · {TYPES[p.type].label} · {p.colonia} · {formatPrice(p.price, p.operation)} · {p.owner_kind === "dueno" ? "dueño" : "agente"}</div>
+              <div className="small muted">{OPERATIONS[p.operation].label} · {TYPES[p.type].label} · {p.colonia} · {formatPrice(p.price, p.operation, "es", p.currency)} · {p.owner_kind === "dueno" ? "dueño" : "agente"}</div>
               <div className="small">WhatsApp: <a href={`https://wa.me/52${p.whatsapp}`} target="_blank" rel="noopener">{p.whatsapp}</a>{p.email ? ` · ${p.email}` : ""} · {formatDate(p.created_at)} · <strong>{countByPhone.get(p.whatsapp) ?? 1} anuncio(s) activos de esta persona</strong></div>
               <p className="small" style={{ whiteSpace: "pre-line", margin: 0 }}>{p.description}</p>
               <div className="row">
@@ -112,6 +112,8 @@ export default async function Admin({ searchParams }: { searchParams?: Promise<{
           </div>
         ))}
       </section>
+
+      <p><a className="btn btn-small" href="/admin/inmobiliarias">Inmobiliarias y reportes</a></p>
 
       <section id="eventos">
         <h2>Eventos por revisar ({pendingEvents.length})</h2>
@@ -222,9 +224,9 @@ export default async function Admin({ searchParams }: { searchParams?: Promise<{
                   <form action={setPrice} className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                     <input type="hidden" name="id" value={p.id} />
                     <input name="price" defaultValue={p.price ?? ""} inputMode="numeric" aria-label="Precio" style={{ width: 110, padding: "6px 8px" }} />
-                    <button className="btn btn-small btn-ghost" title={`Ahora: ${formatPrice(p.price, p.operation)}`}>Guardar</button>
+                    <button className="btn btn-small btn-ghost" title={`Ahora: ${formatPrice(p.price, p.operation, "es", p.currency)}`}>Guardar</button>
                   </form>
-                  <span className="muted small">{formatPrice(p.price, p.operation)}</span>
+                  <span className="muted small">{formatPrice(p.price, p.operation, "es", p.currency)}</span>
                 </td>
                 <td data-label="Visitas">{p.views}</td><td data-label="Clics WhatsApp">{p.wa_clicks}</td>
                 <td data-label="Vence">{formatDate(new Date(new Date(p.confirmed_at).getTime() + 90 * 86_400_000))}</td>

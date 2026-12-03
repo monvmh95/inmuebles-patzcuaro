@@ -8,7 +8,7 @@ import FavoriteButton from "./FavoriteButton";
 
 type CardProps = {
   p: Pick<Property, "operation" | "type" | "title" | "price" | "colonia" | "bedrooms" | "bathrooms" | "built_m2" | "land_m2" | "photos" | "verified_at"> &
-    Partial<Pick<Property, "slug" | "approved_at" | "created_at" | "confirmed_at" | "lake_view" | "max_guests" | "beds">>;
+    Partial<Pick<Property, "slug" | "approved_at" | "created_at" | "confirmed_at" | "lake_view" | "max_guests" | "beds" | "currency">>;
   featured?: boolean;
   /** Vista previa dentro del formulario: no es un enlace. */
   preview?: boolean;
@@ -36,7 +36,7 @@ export default function PropertyCard({ p, featured = false, preview = false, lan
       </div>
       <div className="card-body">
         <p className="card-price">
-          {formatPrice(p.price, p.operation, lang)}
+          {formatPrice(p.price, p.operation, lang, p.currency)}
           {perM2 != null && <span className="card-perm2"> · ${new Intl.NumberFormat(en ? "en-US" : "es-MX").format(perM2)}/m²</span>}
         </p>
         <h3 className="card-title">{p.title}</h3>

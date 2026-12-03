@@ -15,6 +15,7 @@ const edit = z.object({
   title: z.string().trim().min(8, "El título es muy corto").max(90),
   description: z.string().trim().min(30, "Describe la propiedad con al menos 30 caracteres").max(3000),
   price: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(2_000_000_000).nullable()),
+  currency: z.enum(["MXN", "USD"]).optional(),
   whatsapp: z.string().trim().min(8).max(25),
   photos: z.array(z.string().url().max(300)).max(MAX_PHOTOS)
     .refine((a) => a.every((u) => /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(u)), "Foto inválida").optional(),
@@ -39,10 +40,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
   // Solo se vuelve a revisar si entran fotos nuevas; quitar o reordenar no necesita revisión.
   const addedPhotos = next.some((u) => !before.includes(u));
   const r = await query(
-    `UPDATE properties SET title=$3, description=$4, price=$5, whatsapp=$6, photos=$7::jsonb, edited_at=now(),
+    `UPDATE properties SET title=$3, description=$4, price=$5, whatsapp=$6, photos=$7::jsonb, edited_at=now(), updated_at=now(), currency=COALESCE($9, currency),
             status = CASE WHEN status='rejected' OR (status='approved' AND (title <> $3 OR description <> $4 OR whatsapp <> $6 OR $8::boolean)) THEN 'pending' ELSE status END
       WHERE slug=$1 AND email_norm=$2 AND status <> 'archived' RETURNING id, status`,
-    [slug, s.email_norm, d.title, d.description, d.price, phone, JSON.stringify(next), addedPhotos],
+    [slug, s.email_norm, d.title, d.description, d.price, phone, JSON.stringify(next), addedPhotos, d.currency ?? null],
   );
   if (!r.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   if ((r[0] as { status?: string }).status === "pending") after(() => notifyAdmin("Anuncio editado: por aprobar de nuevo", d.title));
@@ -65,7 +66,9 @@ export async function POST(req: Request, ctx: Ctx) {
   const action = (await req.json().catch(() => null))?.action;
   let r: unknown[] = [];
   if (action === "renew") r = await query(`UPDATE properties SET confirmed_at = now() WHERE slug=$1 AND email_norm=$2 AND status IN ('approved','pending') RETURNING id`, [slug, s.email_norm]);
-  else if (action === "archive") r = await query(`UPDATE properties SET status='archived' WHERE slug=$1 AND email_norm=$2 AND status <> 'archived' RETURNING id`, [slug, s.email_norm]);
+  else if (action === "sold" || action === "rented") r = await query(`UPDATE properties SET status=$3, closed_at=now(), updated_at=now() WHERE slug=$1 AND email_norm=$2 AND status='approved' RETURNING id`, [slug, s.email_norm, action]);
+  else if (action === "reopen") r = await query(`UPDATE properties SET status='approved', closed_at=NULL, confirmed_at=now(), updated_at=now() WHERE slug=$1 AND email_norm=$2 AND status IN ('sold','rented') RETURNING id`, [slug, s.email_norm]);
+  else if (action === "archive") r = await query(`UPDATE properties SET status='archived', updated_at=now() WHERE slug=$1 AND email_norm=$2 AND status <> 'archived' RETURNING id`, [slug, s.email_norm]);
   else return NextResponse.json({ error: "Acción inválida" }, { status: 400 });
   if (!r.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   revalidatePath("/", "layout");

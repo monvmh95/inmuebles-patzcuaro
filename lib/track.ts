@@ -25,7 +25,7 @@ export async function trackContext(): Promise<{ country: string | null; referrer
 export async function recordListingEvent(propertyId: number, type: EventType, lang: string, ctx: { country: string | null; referrer_host: string | null }) {
   await query(
     `INSERT INTO listing_events (property_id, agency_id, type, lang, country, referrer_host)
-     SELECT id, NULL, $2, $3, $4, $5 FROM properties WHERE id = $1`,
+     SELECT id, agency_id, $2, $3, $4, $5 FROM properties WHERE id = $1`,
     [propertyId, type, lang === "en" ? "en" : "es", ctx.country, ctx.referrer_host],
   );
 }

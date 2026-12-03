@@ -5,6 +5,7 @@ import { listAllSlugs, listLandingCombos } from "@/lib/properties";
 import { listColoniaSlugsWithContent } from "@/lib/colonias";
 import { localizePath } from "@/lib/i18n";
 import { listSeriesForSitemap } from "@/lib/events";
+import { listAgencySlugsForSitemap } from "@/lib/agencies";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,9 @@ async function build(): Promise<MetadataRoute.Sitemap> {
     }
     const evs = await listSeriesForSitemap().catch(() => []);
     for (const e of evs) out.push({ url: `${SITE_URL}/eventos/${e.series}`, lastModified: new Date(e.updated_at), changeFrequency: "weekly", priority: 0.7 });
+    const ags = await listAgencySlugsForSitemap().catch(() => []);
+    if (ags.length) out.push({ url: `${SITE_URL}/inmobiliarias`, lastModified: now, changeFrequency: "weekly", priority: 0.6 });
+    for (const a of ags) out.push({ url: `${SITE_URL}/inmobiliarias/${a.slug}`, lastModified: new Date(a.updated_at), changeFrequency: "weekly", priority: 0.6 });
     const cols = await listColoniaSlugsWithContent().catch(() => []);
     for (const c of cols) out.push({ url: `${SITE_URL}/colonias/${c.colonia_slug}`, lastModified: new Date(c.updated_at), changeFrequency: "monthly", priority: 0.7 });
     for (const s of slugs) out.push({ url: `${SITE_URL}/propiedad/${s.slug}`, lastModified: new Date(s.updated), changeFrequency: "weekly", priority: 0.6 });

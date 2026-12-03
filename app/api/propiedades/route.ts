@@ -25,6 +25,8 @@ const schema = z.object({
   title: z.string().trim().min(8, "El título es muy corto").max(90),
   description: z.string().trim().min(30, "Describe la propiedad con al menos 30 caracteres").max(3000),
   price: num(2_000_000_000),
+  currency: z.enum(["MXN", "USD"]).optional(),
+  parking: num(30),
   colonia: z.string().trim().min(2, "Indica la colonia o zona").max(60),
   bedrooms: num(30),
   bathrooms: num(30),
@@ -127,13 +129,13 @@ export async function POST(req: Request) {
   await query(
     `INSERT INTO properties (slug, token_hash, operation, type, title, description, price, colonia, colonia_slug,
         bedrooms, bathrooms, land_m2, built_m2, owner_kind, whatsapp, email, photos, ip_hash, lat, lng, lake_view, land_dims, features, email_norm,
-        max_guests, beds, min_nights, checkin, checkout, house_rules, custom_features)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,$18,$19::float8,$20::float8,$21::boolean,$22,$23::jsonb,$24,$25,$26,$27,$28,$29,$30,$31::jsonb)`,
+        max_guests, beds, min_nights, checkin, checkout, house_rules, custom_features, currency, parking)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,$18,$19::float8,$20::float8,$21::boolean,$22,$23::jsonb,$24,$25,$26,$27,$28,$29,$30,$31::jsonb,$32,$33)`,
     [
       slug, hash, d.operation, d.type, d.title, d.description, d.price, d.colonia, slugify(d.colonia) || "centro",
       d.bedrooms, d.bathrooms, landM2, d.built_m2, d.owner_kind, phone, email, JSON.stringify(d.photos), ip, lat, lng, d.lake_view === true, landDims, JSON.stringify(cleanFeatures(d.features)), emailNorm,
       lodging ? d.max_guests : null, lodging ? d.beds : null, lodging ? d.min_nights : null, lodging ? d.checkin || null : null, lodging ? d.checkout || null : null,
-      lodging ? d.house_rules || null : null, JSON.stringify(cleanCustom(d.custom_features)),
+      lodging ? d.house_rules || null : null, JSON.stringify(cleanCustom(d.custom_features)), d.currency ?? "MXN", d.parking,
     ],
   );
   if (session) await query(`UPDATE accounts SET whatsapp = $2, owner_kind = $3 WHERE email_norm = $1`, [session.email_norm, phone, d.owner_kind]).catch(() => {});

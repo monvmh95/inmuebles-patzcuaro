@@ -1,5 +1,5 @@
 import L from "@/components/L";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { after } from "next/server";
 import type { Metadata } from "next";
 import ReportButton from "@/components/ReportButton";
@@ -18,9 +18,10 @@ import { alternatesFor } from "@/lib/alternates";
 import { translateText, localizeTitles } from "@/lib/ai";
 import { query } from "@/lib/db";
 import { featureLabel } from "@/lib/features";
-import { getBlockedDates, getBySlug, listProperties } from "@/lib/properties";
+import { getBlockedDates, getBySlug, getExpiredClosed, listProperties } from "@/lib/properties";
+import { getAgencyById } from "@/lib/agencies";
 import { recordListingEvent, trackContext } from "@/lib/track";
-import { breadcrumbJsonLd, JsonLd, propertyJsonLd, propertyMetaTitle, propertyTitle } from "@/lib/seo";
+import { agencyJsonLd, breadcrumbJsonLd, JsonLd, propertyJsonLd, propertyMetaTitle, propertyTitle } from "@/lib/seo";
 import { safe } from "@/lib/safe";
 import { formatDate, formatPrice, pricePerM2, timeAgo, whatsappUrl } from "@/lib/util";
 
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const tx = lang === "en" ? { title: (await translateText(p.title, "en", "title")).text, description: (await translateText(p.description, "en", "description")).text } : { title: p.title, description: p.description };
   const flat = tx.description.replace(/\s+/g, " ").trim();
   const first = (flat.match(/^.{20,}?[.!?](?=\s|$)/)?.[0] ?? flat).slice(0, 155);
-  const desc = `${formatPrice(p.price, p.operation, lang)}. ${first}${first.length < flat.length && !/[.!?]$/.test(first) ? "…" : ""}`.slice(0, 200);
+  const desc = `${formatPrice(p.price, p.operation, lang, p.currency)}. ${first}${first.length < flat.length && !/[.!?]$/.test(first) ? "…" : ""}`.slice(0, 200);
   return {
     title: propertyMetaTitle(p, lang),
     description: desc,
@@ -49,7 +50,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
   const lang = await getLang();
   const t = tf(lang);
   const p = await safe(() => getBySlug(slug), null);
-  if (!p) notFound();
+  if (!p) {
+    // Vendida o rentada hace más de 90 días: redirección permanente a la página de la zona.
+    const gone = await safe(() => getExpiredClosed(slug), null);
+    if (gone) permanentRedirect(localizePath(lang, `/${gone.operation}/${TYPES[gone.type as keyof typeof TYPES]?.slug ?? "casas"}/${gone.colonia_slug}`));
+    notFound();
+  }
+  const agency = p.agency_id ? await safe(() => getAgencyById(p.agency_id as number), null) : null;
+  const closed = p.status === "sold" || p.status === "rented";
   const [trTitle, trDesc] = lang === "en" ? await Promise.all([translateText(p.title, "en", "title"), translateText(p.description, "en", "description")]) : [{ text: p.title, translated: false }, { text: p.description, translated: false }];
   const tx = { title: trTitle.text, description: trDesc.text };
   const machine = trTitle.translated || trDesc.translated;
@@ -61,8 +69,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
   });
 
   const similar = await localizeTitles((await safe(() => listProperties({ operation: p.operation, colonia_slug: p.colonia_slug, limit: 4 }), [])).filter((x) => x.id !== p.id).slice(0, 3), lang);
-  const ga = { listing_id: p.slug, publisher: p.owner_kind === "dueno" ? "dueno" : "agente", operation: p.operation, property_type: p.type, colonia_slug: p.colonia_slug };
+  const ga = { listing_id: p.slug, publisher: agency ? agency.slug : p.owner_kind === "dueno" ? "dueno" : "agente", operation: p.operation, property_type: p.type, colonia_slug: p.colonia_slug };
   const wa = whatsappUrl(p.whatsapp, `Hola, vi tu anuncio "${p.title}" en Inmuebles Pátzcuaro y me interesa. ¿Sigue disponible?${lang === "en" ? " (Message sent from the English site; I may write in English.)" : ""}`);
+  const closedLabel = p.status === "sold" ? t("Vendida", "Sold") : t("Rentada", "Rented");
   const typeSlug = TYPES[p.type].slug;
   const lodging = p.operation === "hospedaje";
   const blocked = lodging ? await safe(() => getBlockedDates(p.id), []) : [];
@@ -71,8 +80,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
     <>
       <style>{`.main{padding-bottom:110px}@media(min-width:900px){.main{padding-bottom:56px}}`}</style>
       <div className="sticky-cta">
-        <span className="sticky-price">{formatPrice(p.price, p.operation, lang)}</span>
-        <WhatsAppButton slug={p.slug} href={wa} ga={ga} />
+        <span className="sticky-price">{formatPrice(p.price, p.operation, lang, p.currency)}</span>
+        {closed ? <span className="btn btn-ghost" aria-disabled="true">{closedLabel}</span> : <WhatsAppButton slug={p.slug} href={wa} ga={ga} />}
       </div>
       <nav className="crumbs" aria-label={t("Migas de pan", "Breadcrumb")}>
         <L href="/">{t("Inicio", "Home")}</L> › <L href={`/${p.operation}`}>{opLabel(lang, p.operation)}</L> ›{" "}
@@ -85,7 +94,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
           <Gallery photos={p.photos} title={tx.title} label={propertyTitle(p, lang)} />
 
           <div className="row" style={{ marginTop: 20, justifyContent: "space-between", flexWrap: "nowrap", alignItems: "flex-start" }}>
-            <h1 style={{ margin: 0 }}>{tx.title}</h1>
+            <h1 style={{ margin: 0 }}>{closed && <span className="closed-tag">{closedLabel}</span>}{tx.title}</h1>
             <FavoriteButton slug={p.slug} className="fav-inline" />
           </div>
           <p className="muted">{propertyTitle(p, lang)}</p>
@@ -118,8 +127,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
 
         <aside className="aside">
           <div className="panel">
-            <p className="price-big">{formatPrice(p.price, p.operation, lang)}</p>
-            {pricePerM2(p) != null && <p className="price-sub">≈ {formatPrice(pricePerM2(p), "venta", lang)} {t("por m²", "per m²")}</p>}
+            <p className="price-big">{formatPrice(p.price, p.operation, lang, p.currency)}</p>
+            {pricePerM2(p) != null && <p className="price-sub">≈ {formatPrice(pricePerM2(p), "venta", lang, p.currency)} {t("por m²", "per m²")}</p>}
             <div className="trust">
               {p.verified_at && <div className="trust-line"><VerifiedBadge link lang={lang} /> <span className="muted">{t("Revisado por el sitio el", "Reviewed by the site on")} {formatDate(p.verified_at, lang)}</span></div>}
               <div className="trust-line"><span aria-hidden>🕒</span> {t("Confirmado", "Confirmed")} {timeAgo(p.confirmed_at, new Date(), lang)} {t("por quien publica", "by the advertiser")}</div>
@@ -134,12 +143,22 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
               {lodging && p.checkout && <li><b>{p.checkout}</b>{t("Salida hasta", "Check-out by")}</li>}
               {p.bedrooms != null && <li><b>{p.bedrooms}</b>{t("Recámaras", "Bedrooms")}</li>}
               {p.bathrooms != null && <li><b>{p.bathrooms}</b>{t("Baños", "Bathrooms")}</li>}
+              {p.parking != null && <li><b>{p.parking}</b>{t("Estacionamientos", "Parking spaces")}</li>}
               {p.built_m2 != null && <li><b>{p.built_m2} m²</b>{t("Construcción", "Built area")}</li>}
               {p.land_m2 != null && <li><b>{p.land_m2} m²</b>{t("Terreno", "Lot size")}{p.land_dims ? <small> ({p.land_dims} m)</small> : null}</li>}
               <li><b>{p.colonia}</b>{t("Zona", "Area")}</li>
-              <li><b>{p.owner_kind === "dueno" ? t("Dueño", "Owner") : t("Inmobiliaria / asesor", "Real-estate professional")}</b>{t("Publica", "Posted by")}</li>
+              <li><b>{agency ? <L href={`/inmobiliarias/${agency.slug}`}>{agency.name}</L> : p.owner_kind === "dueno" ? t("Dueño", "Owner") : t("Inmobiliaria / asesor", "Real-estate professional")}</b>{t("Publica", "Posted by")}</li>
             </ul>
-            {lodging
+            {agency && (
+              <L href={`/inmobiliarias/${agency.slug}`} className="agency-chip">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {agency.logo_url ? <img src={agency.logo_url} alt="" width={40} height={40} /> : null}
+                <span><small>{t("Publica:", "Posted by:")}</small> <b>{agency.name}</b>{agency.verified_at ? <em> ✓ {t("Verificada", "Verified")}</em> : null}</span>
+              </L>
+            )}
+            {closed
+              ? <p className="notice" style={{ margin: "10px 0" }}>{p.status === "sold" ? t("Esta propiedad ya se vendió.", "This property has been sold.") : t("Esta propiedad ya se rentó.", "This property has been rented.")} {t("Mira las similares abajo.", "See similar ones below.")}</p>
+              : lodging
               ? <LodgingBooking slug={p.slug} title={tx.title} phone={p.whatsapp} blocked={blocked} maxGuests={p.max_guests ?? null} minNights={p.min_nights ?? null} lang={lang} />
               : <WhatsAppButton slug={p.slug} href={wa} ga={ga} />}
             <div className="tip">
@@ -162,7 +181,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
         </section>
       )}
 
-      <JsonLd data={propertyJsonLd(p, lang, tx)} />
+      <JsonLd data={propertyJsonLd(p, lang, tx, agency)} />
+      {agency && <JsonLd data={agencyJsonLd(agency, lang)} />}
       <JsonLd data={breadcrumbJsonLd([
         { name: t("Inicio", "Home"), path: "/" },
         { name: opLabel(lang, p.operation), path: `/${p.operation}` },

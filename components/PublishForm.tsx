@@ -109,6 +109,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
   const needsMail = Boolean(acct?.enabled && !acct.email);
 
   const [priceDigits, setPriceDigits] = useState("");
+  const [cur, setCur] = useState<"MXN" | "USD">("MXN");
   const priceNum = priceDigits ? Number(priceDigits) : null;
   const priceWords = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString(en ? "en-US" : "es-MX", { maximumFractionDigits: 2 })} ${t("millones de pesos", "million pesos")}` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString(en ? "en-US" : "es-MX")} ${t("mil pesos", "thousand pesos")}` : `${n} ${t("pesos", "pesos")}`);
   const priceWarn = (n: number | null) => {
@@ -281,7 +282,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
     const fd = new FormData(e.currentTarget);
     const body = {
       operation: fd.get("operation"), type: fd.get("type"), title: fd.get("title"), description: fd.get("description"),
-      price: fd.get("price"), colonia: fd.get("colonia"), bedrooms: fd.get("bedrooms"), bathrooms: fd.get("bathrooms"),
+      price: fd.get("price"), currency: fd.get("currency") === "USD" ? "USD" : "MXN", parking: fd.get("parking"), colonia: fd.get("colonia"), bedrooms: fd.get("bedrooms"), bathrooms: fd.get("bathrooms"),
       land_dims: fd.get("land_dims"), built_m2: fd.get("built_m2"), owner_kind: fd.get("owner_kind"),
       whatsapp: fd.get("whatsapp"), email: fd.get("email"), website: fd.get("website"), lang,
       accept: fd.get("accept") === "on", photos,
@@ -348,13 +349,17 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
           <input name="title" required minLength={8} maxLength={90} placeholder={t("Casa de 3 recámaras cerca de la Plaza Vasco de Quiroga", "3-bedroom house near Plaza Vasco de Quiroga")} />
         </label>
         <div className="grid2">
-          <label>{lodging ? t("Precio por noche, desde (MXN)", "Price per night, from (MXN)") : t("Precio (MXN)", "Price (MXN)")}
+          <label>{lodging ? t("Precio por noche, desde", "Price per night, from") : t("Precio", "Price")}
             <input type="text" inputMode="numeric" autoComplete="off" aria-describedby="price-hint" placeholder={t("Vacío = “a tratar”", "Empty = “negotiable”")}
               value={priceDigits ? Number(priceDigits).toLocaleString("en-US") : ""}
               onChange={(e) => setPriceDigits(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))} />
             <input type="hidden" name="price" value={priceDigits} />
+            <select name="currency" value={cur} onChange={(e) => setCur(e.target.value === "USD" ? "USD" : "MXN")} aria-label={t("Moneda", "Currency")}>
+              <option value="MXN">{t("Pesos mexicanos (MXN)", "Mexican pesos (MXN)")}</option>
+              <option value="USD">{t("Dólares (USD)", "US dollars (USD)")}</option>
+            </select>
             <small id="price-hint" className={priceWarn(priceNum) ? "error" : "muted"}>
-              {priceNum ? <>= ${priceNum.toLocaleString("en-US")} MXN{opSel === "renta" ? t(" por mes", " per month") : lodging ? t(" por noche", " per night") : ""} ({priceWords(priceNum)}){priceWarn(priceNum) ? ` — ${priceWarn(priceNum)}` : ""}</> : t("Solo números, sin comas ni signos.", "Numbers only, no commas or signs.")}
+              {priceNum ? <>= ${priceNum.toLocaleString("en-US")} {cur}{opSel === "renta" ? t(" por mes", " per month") : lodging ? t(" por noche", " per night") : ""} ({priceWords(priceNum)}){priceWarn(priceNum) ? ` — ${priceWarn(priceNum)}` : ""}</> : t("Solo números, sin comas ni signos.", "Numbers only, no commas or signs.")}
             </small>
           </label>
           <label>{t("Colonia o zona", "Neighborhood or area")}
@@ -368,6 +373,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
         <div className="grid4">
           <label>{t("Recámaras", "Bedrooms")}<input name="bedrooms" type="number" min={0} max={30} inputMode="numeric" /></label>
           <label>{t("Baños", "Bathrooms")}<input name="bathrooms" type="number" min={0} max={30} inputMode="numeric" /></label>
+          <label>{t("Estacionamientos", "Parking spaces")}<input name="parking" type="number" min={0} max={30} inputMode="numeric" /></label>
           {!lodging && <label>{t("Terreno (ej. 10x21)", "Lot (e.g. 10x21)")}
             <input name="land_dims" value={landIn} onChange={(e) => { const v = e.target.value; setLandIn(v); e.target.setCustomValidity(v.trim() !== "" && !parseLand(v) ? t("Escríbelo como 10x21 o 210", "Write it as 10x21 or 210") : ""); }} inputMode="text" autoComplete="off" maxLength={30}
               placeholder="10x21" aria-describedby="land-hint"
