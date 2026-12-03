@@ -208,6 +208,7 @@ export function eventJsonLd(e: EventRow, lang: Lang = "es") {
     eventStatus: `https://schema.org/${status}`,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     inLanguage: lang === "en" ? "en" : "es-MX",
+    image: [`${SITE_URL}/eventos/${e.series}/opengraph-image`],
     location: {
       "@type": "Place",
       name: e.venue || e.city,

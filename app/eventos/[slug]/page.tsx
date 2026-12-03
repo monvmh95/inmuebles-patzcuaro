@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import L from "@/components/L";
-import { CITY } from "@/lib/config";
+import { CITY, SITE_NAME } from "@/lib/config";
 import { alternatesFor } from "@/lib/alternates";
 import { getLang, tf } from "@/lib/lang";
 import { safe } from "@/lib/safe";
-import { categoryLabel, evDateNote, evDescription, evSummary, evTitle, fmtRange, listEditions, phaseOf, pickEdition, type EventRow } from "@/lib/events";
+import { categoryLabel, evDateNote, evDescription, evSummary, evTitle, fmtRange, isPastAnnual, listEditions, pastAnnualNote, phaseOf, pickEdition, stripYear, type EventRow } from "@/lib/events";
 import { breadcrumbJsonLd, eventJsonLd, JsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -23,12 +23,17 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { ev } = await load(slug);
   if (!ev) return { title: t("Evento no encontrado", "Event not found"), robots: { index: false } };
   const title = evTitle(ev, lang);
-  const desc = `${fmtRange(ev.starts_on, ev.ends_on, lang)}. ${evSummary(ev, lang)}`.slice(0, 200);
+  const pastAnnual = isPastAnnual(ev);
+  const base = stripYear(title);
+  const withCity = base.toLowerCase().includes(ev.city.toLowerCase()) ? base : `${base} ${ev.city}`;
+  const desc = pastAnnual
+    ? pastAnnualNote(ev, lang).slice(0, 200)
+    : `${fmtRange(ev.starts_on, ev.ends_on, lang)}. ${evSummary(ev, lang)}`.slice(0, 200);
   return {
-    title: `${title} · ${ev.city}`,
+    title: pastAnnual ? t(`${withCity}: fechas ${ev.year + 1} y sede`, `${withCity}: ${ev.year + 1} dates and venue`) : `${title} · ${ev.city}`,
     description: desc,
     alternates: alternatesFor(lang, `/eventos/${ev.series}`),
-    openGraph: { title, description: desc, type: "article" },
+    openGraph: { title, description: desc, type: "article", siteName: SITE_NAME, locale: lang === "en" ? "en_US" : "es_MX" },
   };
 }
 
@@ -41,6 +46,7 @@ export default async function EventPage({ params }: P) {
   const ph = phaseOf(ev);
   const others = editions.filter((e) => e.id !== ev.id);
   const note = evDateNote(ev, lang);
+  const pastAnnual = isPastAnnual(ev);
   const paras = evDescription(ev, lang).split(/\n{2,}/);
   return (
     <article className="stack legal" style={{ maxWidth: "74ch" }}>
@@ -55,6 +61,7 @@ export default async function EventPage({ params }: P) {
         {ev.event_status === "postponed" && <span className="ev-badge ev-bad">{t("Pospuesto", "Postponed")}</span>}
       </div>
       <h1 style={{ margin: 0 }}>{evTitle(ev, lang)}</h1>
+      {pastAnnual && <p className="notice" style={{ margin: 0 }}>{pastAnnualNote(ev, lang)}</p>}
       <p style={{ fontSize: "1.1rem", margin: 0 }}>{evSummary(ev, lang)}</p>
 
       <dl className="ev-facts">
@@ -74,7 +81,10 @@ export default async function EventPage({ params }: P) {
       <div className="panel">
         <h2 style={{ marginTop: 0 }}>{t(`¿Dónde quedarte en ${CITY}?`, `Where to stay in ${CITY}`)}</h2>
         <p style={{ margin: "0 0 10px" }}>{t("Hoteles, posadas, cabañas y casas por noche, con contacto directo con el anfitrión. En fechas de evento se llenan rápido.", "Hotels, inns, cabins and houses by the night, with direct contact with the host. They fill up fast on event dates.")}</p>
-        <L href="/hospedaje" className="btn btn-small">{t("Ver hospedaje", "See lodging")}</L>
+        <p style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: 0 }}>
+          <L href="/hospedaje" className="btn btn-small">{t("Ver hospedaje", "See lodging")}</L>
+          <L href="/guias/rentar-por-temporada-en-patzcuaro" className="btn btn-small btn-ghost">{t("Renta por temporada", "Seasonal rentals")}</L>
+        </p>
       </div>
 
       {others.length > 0 && (

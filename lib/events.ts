@@ -140,3 +140,33 @@ export const evTitle = (e: EventRow, lang: Lang) => (lang === "en" && e.title_en
 export const evSummary = (e: EventRow, lang: Lang) => (lang === "en" && e.summary_en) || e.summary;
 export const evDescription = (e: EventRow, lang: Lang) => (lang === "en" && e.description_en) || e.description;
 export const evDateNote = (e: EventRow, lang: Lang) => (lang === "en" && e.date_note_en) || e.date_note;
+
+/** Series que se repiten cada año: mientras no haya fechas de la siguiente edición, la página lo dice y el title promete "fechas {año+1}". */
+export const ANNUAL_SERIES = new Set(["feratum-film-fest", "festival-cafe-chocolate-vino", "feria-patzcuaro", "noche-de-muertos"]);
+
+/** Título sin el año ("Festival … 2026" → "Festival …"). */
+export const stripYear = (t: string) => t.replace(/\s*\b(19|20)\d{2}\b/g, "").replace(/\s{2,}/g, " ").trim();
+
+/** Edición anual ya terminada y sin una siguiente publicada. */
+export const isPastAnnual = (e: Pick<EventRow, "series" | "starts_on" | "ends_on">, today = todayMx()) => ANNUAL_SERIES.has(e.series) && e.ends_on < today;
+
+/** "el 14 y 15 de noviembre", "del 23 de octubre al 2 de noviembre", "on November 14–15". */
+export function fmtRangeSentence(a: string, b: string, lang: Lang): string {
+  const [, ma, da] = parts(a); const [, mb, db] = parts(b);
+  const mon = (d: string) => fmt(d, lang, { month: "long" });
+  if (lang === "en") {
+    if (a === b) return `on ${mon(a)} ${da}`;
+    return ma === mb ? `on ${mon(a)} ${da}–${db}` : `from ${mon(a)} ${da} to ${mon(b)} ${db}`;
+  }
+  if (a === b) return `el ${da} de ${mon(a)}`;
+  if (ma === mb) return db === da + 1 ? `el ${da} y ${db} de ${mon(a)}` : `del ${da} al ${db} de ${mon(a)}`;
+  return `del ${da} de ${mon(a)} al ${db} de ${mon(b)}`;
+}
+
+/** Nota de arriba para una edición anual ya pasada. */
+export function pastAnnualNote(e: EventRow, lang: Lang): string {
+  const venue = (e.venue || e.city).replace(/\s*\([^)]*\)\s*$/, "");
+  return lang === "en"
+    ? `The ${e.year} edition took place ${fmtRangeSentence(e.starts_on, e.ends_on, "en")} at ${venue}. The ${e.year + 1} dates will be published as soon as they are confirmed.`
+    : `La edición ${e.year} fue ${fmtRangeSentence(e.starts_on, e.ends_on, "es")} ${/^Plaza\b/.test(venue) ? "en la" : "en"} ${venue}. Las fechas de ${e.year + 1} se publicarán en cuanto se confirmen.`;
+}
