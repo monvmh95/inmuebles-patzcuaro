@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
 import { CITY, SITE_NAME, SITE_URL, STATE } from "@/lib/config";
-import { JsonLd, websiteJsonLd } from "@/lib/seo";
+import { JsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { Logo } from "@/components/Art";
 import { LangProvider } from "@/components/LangProvider";
 import { getLang, getPublicPath, hf, tf } from "@/lib/lang";
@@ -87,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </p>
             </div>
           </footer>
+          <JsonLd data={organizationJsonLd(lang)} />
           <JsonLd data={websiteJsonLd(lang)} />
         </LangProvider>
       </body>

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import L from "@/components/L";
-import { CITY, STATE } from "@/lib/config";
+import { CITY, SITE_NAME, STATE } from "@/lib/config";
 import { alternatesFor } from "@/lib/alternates";
 import { getLang, tf } from "@/lib/lang";
-import { breadcrumbJsonLd, JsonLd } from "@/lib/seo";
+import { articleJsonLd, breadcrumbJsonLd, JsonLd } from "@/lib/seo";
+import { GUIDE_DATES } from "@/lib/guides-meta";
+import { formatDate } from "@/lib/format";
 
 const PATH = "/guias/vivir-en-patzcuaro";
 
@@ -17,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
       `A look at ${CITY}, a Pueblo Mágico in ${STATE}, Mexico: historic center, lake, mountain climate, atmosphere and what to consider when choosing an area to rent or buy.`,
     ),
     alternates: alternatesFor(lang, PATH),
+    openGraph: { type: "article", siteName: SITE_NAME, locale: lang === "en" ? "en_US" : "es_MX" },
   };
 }
 
@@ -26,6 +29,7 @@ export default async function Guia() {
   return (
     <article className="legal">
       <h1>{t(`Vivir en ${CITY}, ${STATE}`, `Living in ${CITY}, ${STATE}`)}</h1>
+      <p className="muted" style={{ fontSize: ".9rem", margin: "0 0 .6em" }}>{lang === "en" ? "Updated" : "Actualizada"}: {formatDate(`${GUIDE_DATES[PATH].updated}T12:00:00`, lang)}</p>
       <p className="muted">{t("Introducción editorial para quien está considerando mudarse. Revisada en noviembre de 2026; si notas algo por corregir, escríbenos.", "Editorial introduction for anyone considering a move. Reviewed in November 2026; if you notice anything to correct, let us know.")}</p>
 
       <h2>{t("Un pueblo de portales, tejas y empedrado", "A town of arcades, tile roofs and cobblestones")}</h2>
@@ -47,6 +51,7 @@ export default async function Guia() {
         {t("Explora las", "Explore the")} <L href="/guias/colonias">{t("colonias con propiedades publicadas", "neighborhoods with listed properties")}</L>{t(", mira el", ", see the")} <L href="/mapa">{t("mapa", "map")}</L> {t("o empieza por la", "or start with the")} <L href="/guias/rentar-por-temporada-en-patzcuaro">{t("guía de renta por temporada", "seasonal rental guide")}</L>.
       </p>
       <JsonLd data={breadcrumbJsonLd([{ name: t("Inicio", "Home"), path: "/" }, { name: t("Guías", "Guides"), path: "/guias" }, { name: t(`Vivir en ${CITY}`, `Living in ${CITY}`), path: PATH }], lang)} />
+      <JsonLd data={articleJsonLd({ headline: t(`Vivir en ${CITY}, ${STATE}`, `Living in ${CITY}, ${STATE}`), path: PATH, ...GUIDE_DATES[PATH] }, lang)} />
     </article>
   );
 }

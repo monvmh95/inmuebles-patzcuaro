@@ -11,6 +11,48 @@ export function propertyTitle(p: Pick<Property, "type" | "operation" | "colonia"
     : `${TYPES[p.type].label} ${OPERATIONS[p.operation].plural} en ${p.colonia}, ${CITY}`;
 }
 
+
+const CURRENCY = "MXN"; // hasta que exista el campo currency (brief D1)
+const round3 = (n: number) => Number(n.toFixed(3));
+const ABOUT_TYPE: Partial<Record<Property["type"], { type: string; extra?: [string, string] }>> = {
+  casa: { type: "House" }, cabana: { type: "House" }, departamento: { type: "Apartment" }, cuarto: { type: "Room" },
+  terreno: { type: "Place", extra: ["Terreno", "Land"] }, huerta: { type: "Place", extra: ["Huerta", "Orchard"] },
+  bodega: { type: "Place", extra: ["Bodega", "Warehouse"] }, local: { type: "Place", extra: ["Local comercial", "Commercial space"] },
+};
+
+/** Título de la ficha para el <title>: tipo, operación, colonia, recámaras y precio. La marca la agrega el template del layout. */
+export function propertyMetaTitle(p: Property, lang: Lang = "es"): string {
+  const en = lang === "en";
+  const lodging = p.operation === "hospedaje";
+  const head = en
+    ? `${typeLabel(lang, p.type)} ${lodging ? "to stay" : opPlural(lang, p.operation)} in ${p.colonia}`
+    : `${TYPES[p.type].label} ${lodging ? "para hospedarse" : OPERATIONS[p.operation].plural} en ${p.colonia}`;
+  const beds = p.bedrooms != null && p.type !== "terreno" ? (en ? `${p.bedrooms} bd` : `${p.bedrooms} rec`) : null;
+  let price: string | null = null;
+  if (p.price != null) {
+    const m = p.price / 1_000_000;
+    const n = p.price >= 1_000_000 ? `${Number(m.toFixed(2))}${en ? "M" : " M"}` : new Intl.NumberFormat(en ? "en-US" : "es-MX").format(p.price);
+    price = `$${n} ${CURRENCY}${lodging ? (en ? "/night" : "/noche") : p.operation === "renta" ? (en ? "/mo" : "/mes") : ""}`;
+  }
+  const parts = [head, beds, price].filter(Boolean) as string[];
+  for (let i = parts.length; i > 0; i--) {
+    const t = parts.slice(0, i).join(" · ");
+    if (t.length <= 60 || i === 1) return t.length > 60 ? t.slice(0, 59).trimEnd() + "…" : t;
+  }
+  return head;
+}
+
+function placeBits(p: Property, lang: Lang) {
+  const contained = {
+    "@type": "Place",
+    name: `${p.colonia}, ${CITY}`,
+    url: `${SITE_URL}${localizePath(lang, `/${p.operation}/${TYPES[p.type].slug}/${p.colonia_slug}`)}`,
+  };
+  const address = { "@type": "PostalAddress", addressLocality: CITY, addressRegion: STATE, addressCountry: "MX" };
+  const geo = p.lat != null && p.lng != null ? { "@type": "GeoCoordinates", latitude: round3(p.lat), longitude: round3(p.lng) } : null;
+  return { contained, address, geo };
+}
+
 export function propertyJsonLd(p: Property, lang: Lang = "es", text?: { title: string; description: string }) {
   const url = `${SITE_URL}${localizePath(lang, `/propiedad/${p.slug}`)}`;
   const isRent = p.operation === "renta";
@@ -24,32 +66,37 @@ export function propertyJsonLd(p: Property, lang: Lang = "es", text?: { title: s
     datePosted: new Date(p.approved_at ?? p.created_at).toISOString(),
     image: p.photos,
     inLanguage: lang === "en" ? "en" : "es-MX",
-    about: {
-      "@type": p.type === "terreno" ? "Landform" : p.type === "departamento" ? "Apartment" : p.type === "local" ? "Store" : "House",
-      address: { "@type": "PostalAddress", addressLocality: CITY, addressRegion: STATE, addressCountry: "MX", streetAddress: p.colonia },
-      ...(p.bedrooms != null ? { numberOfBedrooms: p.bedrooms } : {}),
-      ...(p.bathrooms != null ? { numberOfBathroomsTotal: p.bathrooms } : {}),
-      ...(p.land_m2 != null ? { lotSize: { "@type": "QuantitativeValue", value: p.land_m2, unitCode: "MTK" } } : {}),
-      ...(p.features?.length
-        ? {
-            amenityFeature: p.features
-              .map((k) => featureLabel(k, lang === "en" ? "en" : "es"))
-              .filter((n): n is string => Boolean(n))
-              .map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
-            ...(p.features.includes("mascotas") ? { petsAllowed: true } : {}),
-          }
-        : {}),
-      ...(p.built_m2 != null ? { floorSize: { "@type": "QuantitativeValue", value: p.built_m2, unitCode: "MTK" } } : {}),
-    },
-    ...(p.price != null
+    about: (() => {
+      const { contained, address, geo } = placeBits(p, lang);
+      const en = lang === "en";
+      const map = ABOUT_TYPE[p.type] ?? { type: "House" };
+      const amen = [
+        ...(p.features ?? []).map((k) => featureLabel(k, en ? "en" : "es")).filter((n): n is string => Boolean(n)),
+        ...(p.lake_view ? [en ? "Lake view" : "Vista al lago"] : []),
+      ];
+      return {
+        "@type": map.type,
+        ...(map.extra ? { additionalType: en ? map.extra[1] : map.extra[0] } : {}),
+        address,
+        containedInPlace: contained,
+        ...(geo ? { geo } : {}),
+        ...(p.bedrooms != null ? { numberOfBedrooms: p.bedrooms } : {}),
+        ...(p.bathrooms != null ? { numberOfBathroomsTotal: p.bathrooms } : {}),
+        ...(p.land_m2 != null ? { lotSize: { "@type": "QuantitativeValue", value: p.land_m2, unitCode: "MTK" } } : {}),
+        ...(amen.length ? { amenityFeature: amen.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })) } : {}),
+        ...((p.features ?? []).includes("mascotas") ? { petsAllowed: true } : {}),
+        ...(p.built_m2 != null ? { floorSize: { "@type": "QuantitativeValue", value: p.built_m2, unitCode: "MTK" } } : {}),
+      };
+    })(),
+    ...(p.price != null && p.status !== "archived"
       ? {
           offers: {
             "@type": "Offer",
             price: p.price,
-            priceCurrency: "MXN",
+            priceCurrency: CURRENCY,
             availability: "https://schema.org/InStock",
             url,
-            ...(isRent ? { priceSpecification: { "@type": "UnitPriceSpecification", price: p.price, priceCurrency: "MXN", unitText: "MONTH" } } : {}),
+            ...(isRent ? { priceSpecification: { "@type": "UnitPriceSpecification", price: p.price, priceCurrency: CURRENCY, unitText: "MONTH" } } : {}),
           },
         }
       : {}),
@@ -66,13 +113,14 @@ function lodgingJsonLd(p: Property, lang: Lang, text: { title: string; descripti
     url,
     image: p.photos,
     inLanguage: lang === "en" ? "en" : "es-MX",
-    address: { "@type": "PostalAddress", addressLocality: CITY, addressRegion: STATE, addressCountry: "MX", streetAddress: p.colonia },
-    ...(p.lat != null && p.lng != null ? { geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng } } : {}),
+    address: placeBits(p, lang).address,
+    containedInPlace: placeBits(p, lang).contained,
+    ...(placeBits(p, lang).geo ? { geo: placeBits(p, lang).geo } : {}),
     ...(p.price != null ? { priceRange: lang === "en" ? `From $${p.price} MXN per night` : `Desde $${p.price} MXN por noche` } : {}),
     ...(p.checkin ? { checkinTime: p.checkin } : {}),
     ...(p.checkout ? { checkoutTime: p.checkout } : {}),
     ...((p.features ?? []).includes("h_mascotas") ? { petsAllowed: true } : {}),
-    ...(names.length ? { amenityFeature: names.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })) } : {}),
+    ...(p.lake_view ? { amenityFeature: [...names, lang === "en" ? "Lake view" : "Vista al lago"].map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })) } : names.length ? { amenityFeature: names.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })) } : {}),
   };
 }
 
@@ -93,16 +141,52 @@ export function itemListJsonLd(name: string, props: Pick<Property, "slug" | "tit
   };
 }
 
+export const ORG_ID = `${SITE_URL}/#org`;
+export const WEBSITE_ID = `${SITE_URL}/#website`;
+
+export function organizationJsonLd(lang: Lang = "es") {
+  const social = (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": ORG_ID,
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    logo: `${SITE_URL}/icon.svg`,
+    description: lang === "en"
+      ? "Listings portal for properties in Pátzcuaro and the surrounding area, from owners and real estate agencies. It is not a real estate agency and charges no commission."
+      : "Portal de anuncios de propiedades en Pátzcuaro y alrededores, de dueños e inmobiliarias. No es una inmobiliaria ni cobra comisión.",
+    areaServed: { "@type": "City", name: `${CITY}, ${STATE}` },
+    ...(social.length ? { sameAs: social } : {}),
+  };
+}
+
 export function websiteJsonLd(lang: Lang = "es") {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": WEBSITE_ID,
     name: SITE_NAME,
-    url: lang === "en" ? `${SITE_URL}/en` : SITE_URL,
-    inLanguage: lang === "en" ? "en" : "es-MX",
+    url: lang === "en" ? `${SITE_URL}/en` : `${SITE_URL}/`,
+    inLanguage: ["es-MX", "en"],
+    publisher: { "@id": ORG_ID },
     description: lang === "en"
       ? `Houses, apartments, land and commercial space for sale, rent and transfer in ${CITY}, ${STATE}, Mexico, from owners and real estate agencies.`
       : `Casas, departamentos, terrenos y locales en venta, renta y traspaso en ${CITY}, ${STATE}, de dueños e inmobiliarias.`,
+  };
+}
+
+export function articleJsonLd(o: { headline: string; path: string; published: string; updated: string }, lang: Lang = "es") {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: o.headline,
+    inLanguage: lang === "en" ? "en" : "es-MX",
+    datePublished: o.published,
+    dateModified: o.updated,
+    author: { "@id": ORG_ID },
+    publisher: { "@id": ORG_ID },
+    mainEntityOfPage: `${SITE_URL}${localizePath(lang, o.path)}`,
   };
 }
 

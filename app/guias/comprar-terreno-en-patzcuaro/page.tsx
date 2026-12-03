@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import L from "@/components/L";
-import { CITY } from "@/lib/config";
+import { CITY, SITE_NAME } from "@/lib/config";
 import { alternatesFor } from "@/lib/alternates";
 import { getLang } from "@/lib/lang";
-import { breadcrumbJsonLd, JsonLd } from "@/lib/seo";
+import { articleJsonLd, breadcrumbJsonLd, JsonLd } from "@/lib/seo";
+import { GUIDE_DATES } from "@/lib/guides-meta";
+import { formatDate } from "@/lib/format";
 
 const PATH = "/guias/comprar-terreno-en-patzcuaro";
 const C = {
@@ -118,7 +120,7 @@ const fill = (s: string) => s.replace("{C}", CITY);
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: fill(C.ctitle[lang]), description: fill(C.cdesc[lang]), alternates: alternatesFor(lang, PATH) };
+  return { title: fill(C.ctitle[lang]), description: fill(C.cdesc[lang]), alternates: alternatesFor(lang, PATH), openGraph: { type: "article", siteName: SITE_NAME, locale: lang === "en" ? "en_US" : "es_MX" } };
 }
 
 export default async function Guia() {
@@ -129,6 +131,7 @@ export default async function Guia() {
   return (
     <article className="legal">
       <h1>{fill(C.hname[lang])}</h1>
+      <p className="muted" style={{ fontSize: ".9rem", margin: "0 0 .6em" }}>{lang === "en" ? "Updated" : "Actualizada"}: {formatDate(`${GUIDE_DATES[PATH].updated}T12:00:00`, lang)}</p>
       <p className="muted">{C.intro[lang]}</p>
       <ol>
         {items.map(([h, p]) => (
@@ -141,6 +144,7 @@ export default async function Guia() {
         {links.map((l, i) => <span key={l.href}>{i > 0 && ", "}<L href={l.href}>{l.label}</L></span>)}.
       </p>
       <JsonLd data={breadcrumbJsonLd([{ name: lang === "en" ? "Home" : "Inicio", path: "/" }, { name: lang === "en" ? "Guides" : "Guías", path: "/guias" }, { name: C.crumb[lang], path: PATH }], lang)} />
+      <JsonLd data={articleJsonLd({ headline: fill(C.hname[lang]), path: PATH, ...GUIDE_DATES[PATH] }, lang)} />
       <JsonLd data={{ "@context": "https://schema.org", "@type": "HowTo", name: fill(C.hname[lang]), inLanguage: lang === "en" ? "en" : "es-MX", step: items.map(([h, p], i) => ({ "@type": "HowToStep", position: i + 1, name: h, text: p })) }} />
     </article>
   );

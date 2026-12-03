@@ -4,10 +4,9 @@ import PropertyCard from "@/components/PropertyCard";
 import SearchBar from "@/components/SearchBar";
 import { PortalesHero } from "@/components/Art";
 import Countdown from "@/components/Countdown";
-import { CITY, KING_ENABLED, SITE_NAME, STATE, TYPES, isOperation, typeFromSlug, type Operation, type PropType } from "@/lib/config";
+import { CITY, KING_ENABLED, SITE_NAME, SITE_URL, STATE, TYPES, isOperation, typeFromSlug, type Operation, type PropType } from "@/lib/config";
 import { getLang, tf } from "@/lib/lang";
 import { localizeTitles } from "@/lib/ai";
-import { alternatesFor } from "@/lib/alternates";
 import { hasDb } from "@/lib/db";
 import { getCurrentKing } from "@/lib/king";
 import { countsByOperation, listColonias, listProperties } from "@/lib/properties";
@@ -33,7 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
     description: HOME_DESC[lang],
     openGraph: { type: "website", siteName: SITE_NAME, locale: t("es_MX", "en_US"), title: HOME_TITLE[lang], description: HOME_DESC[lang] },
     twitter: { card: "summary_large_image", title: HOME_TITLE[lang], description: HOME_DESC[lang] },
-    alternates: alternatesFor(lang, "/"),
   };
 }
 
@@ -86,8 +84,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
 
   const list2 = await safe(() => localizeTitles(king ? list.filter((p) => p.id !== king.property.id) : list, lang), king ? list.filter((p) => p.id !== king.property.id) : list);
 
+  // Next quita la "/" final del inicio en canonical/hreflang; se emiten a mano (React los sube al <head>) para que coincidan con migas y sitemap.
+  const homeLinks = (
+    <>
+      <link rel="canonical" href={lang === "en" ? `${SITE_URL}/en` : `${SITE_URL}/`} />
+      <link rel="alternate" hrefLang="es-MX" href={`${SITE_URL}/`} />
+      <link rel="alternate" hrefLang="en" href={`${SITE_URL}/en`} />
+      <link rel="alternate" hrefLang="x-default" href={`${SITE_URL}/`} />
+    </>
+  );
   return (
     <>
+      {homeLinks}
       <section className="hero">
         <div>
           <span className="eyebrow">{t("Pueblo Mágico · Michoacán", "Pueblo Mágico · Michoacán, Mexico")}</span>

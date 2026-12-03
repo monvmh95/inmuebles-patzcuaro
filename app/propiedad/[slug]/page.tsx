@@ -12,7 +12,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import ZoneMap from "@/components/ZoneMap";
 import LodgingBooking from "@/components/LodgingBooking";
 import FavoriteButton from "@/components/FavoriteButton";
-import { CITY, SITE_URL, TYPES } from "@/lib/config";
+import { CITY, SITE_NAME, SITE_URL, TYPES } from "@/lib/config";
 import { getLang, tf, opLabel, typeLabel, typePlural } from "@/lib/lang";
 import { localizePath } from "@/lib/i18n";
 import { alternatesFor } from "@/lib/alternates";
@@ -20,7 +20,7 @@ import { translateText, localizeTitles } from "@/lib/ai";
 import { query } from "@/lib/db";
 import { featureLabel } from "@/lib/features";
 import { getBlockedDates, getBySlug, listProperties } from "@/lib/properties";
-import { breadcrumbJsonLd, JsonLd, propertyJsonLd, propertyTitle } from "@/lib/seo";
+import { breadcrumbJsonLd, JsonLd, propertyJsonLd, propertyMetaTitle, propertyTitle } from "@/lib/seo";
 import { safe } from "@/lib/safe";
 import { formatDate, formatPrice, isBot, pricePerM2, timeAgo, whatsappUrl } from "@/lib/util";
 
@@ -37,10 +37,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const first = (flat.match(/^.{20,}?[.!?](?=\s|$)/)?.[0] ?? flat).slice(0, 155);
   const desc = `${formatPrice(p.price, p.operation, lang)}. ${first}${first.length < flat.length && !/[.!?]$/.test(first) ? "…" : ""}`.slice(0, 200);
   return {
-    title: `${tx.title} | ${propertyTitle(p, lang)}`,
+    title: propertyMetaTitle(p, lang),
     description: desc,
     alternates: alternatesFor(lang, `/propiedad/${p.slug}`),
-    openGraph: { title: tx.title, description: desc, type: "article" },
+    openGraph: { title: tx.title, description: desc, type: "article", siteName: SITE_NAME, locale: lang === "en" ? "en_US" : "es_MX" },
   };
 }
 
