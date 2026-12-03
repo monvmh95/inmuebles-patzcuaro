@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 
-export default function SuggestForm() {
-  const [kind, setKind] = useState("idea");
+export default function SuggestForm({ initialKind = "idea" }: { initialKind?: string }) {
+  const [kind, setKind] = useState(initialKind);
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
@@ -29,11 +29,12 @@ export default function SuggestForm() {
           <option value="idea">Tengo una idea o sugerencia</option>
           <option value="problema">Algo no me funcionó</option>
           <option value="duda">Tengo una duda</option>
+          <option value="inmobiliaria">Soy inmobiliaria o asesor: quiero cargar mi inventario</option>
           <option value="otro">Otra cosa</option>
         </select>
       </label>
       <label>Tu mensaje
-        <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={6} maxLength={1500} required placeholder="Cuéntanos con tus palabras. Si algo falló, dinos qué estabas haciendo." />
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={6} maxLength={1500} required placeholder={kind === "inmobiliaria" ? "Nombre de tu inmobiliaria, cuántas propiedades tienes (aprox.) y cómo prefieres que te ayudemos a cargarlas." : "Cuéntanos con tus palabras. Si algo falló, dinos qué estabas haciendo."} />
       </label>
       <label>WhatsApp o correo (opcional)
         <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Solo si quieres que te respondamos" />

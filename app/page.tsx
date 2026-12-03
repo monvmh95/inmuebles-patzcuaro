@@ -4,7 +4,7 @@ import PropertyCard from "@/components/PropertyCard";
 import SearchBar from "@/components/SearchBar";
 import { PortalesHero } from "@/components/Art";
 import Countdown from "@/components/Countdown";
-import { CITY, KING_ENABLED, STATE, TYPES, isOperation, typeFromSlug, type Operation, type PropType } from "@/lib/config";
+import { CITY, KING_ENABLED, SITE_NAME, STATE, TYPES, isOperation, typeFromSlug, type Operation, type PropType } from "@/lib/config";
 import { getLang, tf } from "@/lib/lang";
 import { localizeTitles } from "@/lib/ai";
 import { alternatesFor } from "@/lib/alternates";
@@ -16,15 +16,23 @@ import { safe } from "@/lib/safe";
 
 export const dynamic = "force-dynamic";
 
+const HOME_DESC = {
+  es: "Casas, departamentos y terrenos en venta y renta en Pátzcuaro, de dueños e inmobiliarias. Contacto directo por WhatsApp. Publicar es gratis.",
+  en: "Homes, apartments and land for sale and rent in Pátzcuaro, Mexico, from owners and agencies. Contact the lister on WhatsApp. Listing is free.",
+};
+const HOME_TITLE = {
+  es: `Propiedades en renta y venta en ${CITY}, ${STATE} | Inmuebles Pátzcuaro`,
+  en: `Properties for rent and sale in ${CITY}, ${STATE} | Inmuebles Pátzcuaro`,
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
   const t = tf(lang);
   return {
     title: { absolute: t(`Propiedades en renta y venta en ${CITY}, ${STATE} | Inmuebles Pátzcuaro`, `Properties for rent and sale in ${CITY}, ${STATE} | Inmuebles Pátzcuaro`) },
-    description: t(
-      `Casas, departamentos, terrenos, locales y cuartos en renta, venta y traspaso en ${CITY}, ${STATE}. Contacta directo con dueños por WhatsApp. Publicar es gratis.`,
-      `Houses, apartments, land, commercial space and rooms for rent, sale and transfer in ${CITY}, ${STATE}, Mexico. Contact owners directly on WhatsApp. Listing is free.`,
-    ),
+    description: HOME_DESC[lang],
+    openGraph: { type: "website", siteName: SITE_NAME, locale: t("es_MX", "en_US"), title: HOME_TITLE[lang], description: HOME_DESC[lang] },
+    twitter: { card: "summary_large_image", title: HOME_TITLE[lang], description: HOME_DESC[lang] },
     alternates: alternatesFor(lang, "/"),
   };
 }
@@ -35,13 +43,15 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 const FAQ = {
   es: [
     { q: "¿Publicar una propiedad cuesta algo?", a: "No. Publicar es gratis. Solo necesitas fotos, una descripción y tu WhatsApp." },
-    { q: "¿Cómo contacto al dueño?", a: "Cada anuncio tiene un botón de WhatsApp que te comunica directo con quien publicó. No hay intermediarios ni comisiones por parte del sitio." },
+    { q: "¿Cómo contacto a quien publica?", a: "El sitio no cobra comisión por ninguna operación. Cada anuncio te conecta por WhatsApp con quien lo publicó: el dueño o la inmobiliaria que lo representa." },
+    { q: "¿Soy inmobiliaria o asesor, puedo publicar?", a: "Sí. Publicar es gratis para dueños, inmobiliarias y asesores. Si tienes muchas propiedades, escríbenos y te ayudamos a cargar tu inventario completo." },
     { q: "¿Cómo evito fraudes al rentar?", a: "Visita la propiedad antes de pagar, verifica que quien te la muestra sea el dueño o su representante y no hagas depósitos por adelantado a desconocidos. Lee nuestra guía para más recomendaciones." },
     { q: "¿Qué zonas cubre el sitio?", a: `Por ahora ${CITY}, ${STATE} y sus colonias.` },
   ],
   en: [
     { q: "Does it cost anything to list a property?", a: "No. Listing is free. You only need photos, a description and your WhatsApp number." },
-    { q: "How do I contact the owner?", a: "Every listing has a WhatsApp button that connects you directly with the person who posted it. There are no intermediaries and the site charges no commission." },
+    { q: "How do I contact whoever listed a property?", a: "The site charges no commission on any deal. Each listing connects you on WhatsApp with whoever posted it: the owner or the agency representing it." },
+    { q: "I'm a real estate agent or agency. Can I list?", a: "Yes. Listing is free for owners, agencies and agents. If you have many properties, contact us and we'll help you upload your full inventory." },
     { q: "How do I avoid rental scams?", a: "Visit the property before paying, make sure the person showing it is the owner or their representative, and never send deposits in advance to strangers. Read our guide for more tips." },
     { q: "What areas does the site cover?", a: `For now ${CITY}, ${STATE} and its neighborhoods.` },
   ],
@@ -81,8 +91,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <section className="hero">
         <div>
           <span className="eyebrow">{t("Pueblo Mágico · Michoacán", "Pueblo Mágico · Michoacán, Mexico")}</span>
-          <h1>{t("Tu próximo hogar en ", "Your next home in ")}<em>{CITY}</em>{t(", trato directo", ", direct contact")}</h1>
-          <p className="hero-lede">{t("Renta, venta, traspaso y hospedaje en Pátzcuaro. Contacta directo por WhatsApp, sin comisiones del sitio.", "Rentals, sales, business transfers and lodging in Pátzcuaro. Contact owners and hosts directly on WhatsApp, no site commission.")}</p>
+          <h1>{t("Todas las propiedades de ", "Every property in ")}<em>{CITY}</em>{t(" en un solo lugar", ", in one place")}</h1>
+          <p className="hero-lede">{t("Casas, departamentos y terrenos en venta y renta, de dueños e inmobiliarias. Escribe por WhatsApp directo a quien publica.", "Homes, apartments and land for sale and rent, from owners and real estate agencies. Message the lister directly on WhatsApp.")}</p>
           <SearchBar op={op} type={type} colonia={colonia} max={max} min={min} lake={lake} colonias={colonias} />
           <div className="chips">
             <L className="chip" href="/renta/casas">{t("Casas en renta", "Houses for rent")}</L>
@@ -137,7 +147,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <section className="cta-band">
         <div>
           <h2>{t(`¿Tienes una propiedad en ${CITY}?`, `Do you have a property in ${CITY}?`)}</h2>
-          <p>{t("Publícala gratis en minutos y recibe contactos directos por WhatsApp.", "List it for free in minutes and receive direct WhatsApp contacts.")}</p>
+          <p>{t("Publícala gratis en minutos y recibe contactos por WhatsApp.", "List it for free in minutes and get contacts on WhatsApp.")}</p>
+          <p className="small" style={{ margin: "6px 0 0" }}><L href="/sugerencias?tipo=inmobiliaria">{t("¿Eres inmobiliaria? Carga todo tu inventario", "Are you an agency? Upload your full inventory")}</L></p>
         </div>
         <L href="/publicar" className="btn">{t("Publicar gratis", "List for free")}</L>
       </section>

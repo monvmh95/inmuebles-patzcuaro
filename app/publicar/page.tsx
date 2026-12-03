@@ -30,6 +30,7 @@ export default async function Publicar() {
         )}
       </p>
       <p className="small" style={{ marginTop: 8 }}>{t("¿Ya publicaste?", "Already listed?")} <Link href="/mis-anuncios">{t("Entra a Mis anuncios", "Go to My listings")}</Link></p>
+      <p className="small" style={{ marginTop: 4 }}><Link href="/sugerencias?tipo=inmobiliaria">{t("¿Eres inmobiliaria? Carga todo tu inventario", "Are you an agency? Upload your full inventory")}</Link></p>
       <PublishForm photosEnabled={Boolean(process.env.BLOB_READ_WRITE_TOKEN)} aiEnabled={aiEnabled()} />
     </>
   );

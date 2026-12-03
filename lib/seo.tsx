@@ -101,8 +101,8 @@ export function websiteJsonLd(lang: Lang = "es") {
     url: lang === "en" ? `${SITE_URL}/en` : SITE_URL,
     inLanguage: lang === "en" ? "en" : "es-MX",
     description: lang === "en"
-      ? `Houses, apartments, land and commercial space for rent, sale and transfer in ${CITY}, ${STATE}, Mexico.`
-      : `Casas, departamentos, terrenos y locales en renta, venta y traspaso en ${CITY}, ${STATE}.`,
+      ? `Houses, apartments, land and commercial space for sale, rent and transfer in ${CITY}, ${STATE}, Mexico, from owners and real estate agencies.`
+      : `Casas, departamentos, terrenos y locales en venta, renta y traspaso en ${CITY}, ${STATE}, de dueños e inmobiliarias.`,
   };
 }
 

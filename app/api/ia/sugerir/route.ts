@@ -87,7 +87,7 @@ const ANGLES = [
   "Cuenta un día cualquiera en este lugar (mañana, tarde, noche), apoyado solo en datos reales.",
   "Enfócate en los espacios, la luz y los acabados que constan en los datos o se ven en las fotos.",
   "Arranca desde el lugar: la colonia, lo que se camina, las referencias de <cerca_de>, el clima y el lago.",
-  "Haz de la claridad el gancho: papeles, condiciones y trato directo, dichos con calidez.",
+  "Haz de la claridad el gancho: papeles, condiciones y cómo se maneja la operación, dichos con calidez.",
   "Elige UN detalle verificable y distintivo de esta propiedad y construye todo el texto alrededor de él.",
   "Contrasta lo que la gente busca (tranquilidad, espacio, cercanía) con cómo lo resuelve esta propiedad.",
 ];

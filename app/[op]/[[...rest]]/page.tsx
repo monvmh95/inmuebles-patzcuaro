@@ -56,8 +56,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return {
     title: h,
     description: t(
-      `${h}, ${STATE}. ${list.length ? `${list.length} anuncios disponibles.` : "Publica gratis o revisa nuevos anuncios."} Contacta directo por WhatsApp.`,
-      `${h}, ${STATE}. ${list.length ? `${list.length} listings available.` : "List for free or check back for new listings."} Contact owners directly on WhatsApp.`,
+      `${h}, ${STATE}. ${list.length ? `${list.length} anuncios disponibles.` : "Publica gratis o revisa nuevos anuncios."} Escribe por WhatsApp a quien publica.`,
+      `${h}, ${STATE}. ${list.length ? `${list.length} listings available.` : "List for free or check back for new listings."} Message the lister on WhatsApp.`,
     ),
     alternates: alternatesFor(lang, path),
     // Las páginas principales (/venta, /renta, /hospedaje…) siempre se indexan; las combinaciones (tipo/colonia) vacías no, para evitar páginas sin contenido.

@@ -567,7 +567,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
         </div>
         <label>{t("Publicas como", "You are posting as")}
           <select key={`ok-${acct?.owner_kind ?? ""}`} name="owner_kind" defaultValue={acct?.owner_kind ?? "dueno"}>
-            <option value="dueno">{t("Dueño directo", "Direct owner")}</option>
+            <option value="dueno">{t("Dueño / propietario", "Owner")}</option>
             <option value="agente">{t("Inmobiliaria / asesor", "Real-estate agency / advisor")}</option>
           </select>
         </label>

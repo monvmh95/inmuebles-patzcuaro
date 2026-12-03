@@ -7,7 +7,7 @@ import { clientIpHash } from "@/lib/request";
 
 export const runtime = "nodejs";
 const schema = z.object({
-  kind: z.enum(["idea", "problema", "duda", "otro"]),
+  kind: z.enum(["idea", "problema", "duda", "inmobiliaria", "otro"]),
   message: z.string().trim().min(5, "Cuéntanos un poco más (mínimo 5 caracteres).").max(1500),
   contact: z.string().trim().max(120).optional(),
   website: z.string().max(0).optional(), // honeypot

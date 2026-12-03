@@ -20,10 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${SITE_NAME}`,
     },
     description: t(
-      `Encuentra casas, departamentos, terrenos y locales en renta, venta y traspaso en ${CITY}, ${STATE}. Publica tu propiedad gratis y contacta directo por WhatsApp.`,
-      `Find houses, apartments, land and commercial space for rent, sale and transfer in ${CITY}, ${STATE}, Mexico. List your property for free and contact owners directly on WhatsApp.`,
+      `Casas, departamentos, terrenos y locales en venta, renta y traspaso en ${CITY}, ${STATE}, de dueños e inmobiliarias. Publica gratis y escribe por WhatsApp a quien publica.`,
+      `Houses, apartments, land and commercial space for sale, rent and transfer in ${CITY}, ${STATE}, Mexico, from owners and agencies. List for free and message the lister on WhatsApp.`,
     ),
     openGraph: { type: "website", locale: t("es_MX", "en_US"), siteName: SITE_NAME },
+    twitter: { card: "summary_large_image" },
     robots: { index: true, follow: true },
   };
 }
@@ -66,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="wrap footer-grid">
               <div>
                 <strong>{SITE_NAME}</strong>
-                <p className="muted small">{t(`Tablón de propiedades de ${CITY}, ${STATE}. Conecta directo con quien publica.`, `Property board for ${CITY}, ${STATE}, Mexico. Connect directly with whoever lists.`)}</p>
+                <p className="muted small">{t(`Tablón de propiedades de ${CITY}, ${STATE}. Casas, terrenos y locales de dueños e inmobiliarias.`, `Property board for ${CITY}, ${STATE}, Mexico. Homes, land and commercial space from owners and agencies.`)}</p>
               </div>
               <div className="small">
                 <Link href={h("/guias/como-evitar-fraudes-al-rentar")}>{t("Cómo evitar fraudes al rentar", "How to avoid rental scams")}</Link><br />
@@ -80,8 +81,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
               <p className="muted small">
                 {t(
-                  `${SITE_NAME} no es una inmobiliaria ni intermedia operaciones. Antes de pagar un anticipo, visita la propiedad y comprueba a quién le pagas.`,
-                  `${SITE_NAME} is not a real-estate agency and does not intermediate transactions. Before paying a deposit, visit the property and confirm who you are paying.`,
+                  `${SITE_NAME} es un portal de anuncios. No es una inmobiliaria, no intermedia operaciones y no cobra comisión. Antes de dar cualquier anticipo, visita la propiedad y verifica a quién le pagas.`,
+                  `${SITE_NAME} is a listings portal. It is not a real estate agency, does not broker deals and charges no commission. Before paying any deposit, visit the property and verify who you are paying.`,
                 )}
               </p>
             </div>
