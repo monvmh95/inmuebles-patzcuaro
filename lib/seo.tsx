@@ -152,7 +152,7 @@ export function organizationJsonLd(lang: Lang = "es") {
     "@id": ORG_ID,
     name: SITE_NAME,
     url: `${SITE_URL}/`,
-    logo: `${SITE_URL}/icon.svg`,
+    logo: `${SITE_URL}/logo.png`,
     description: lang === "en"
       ? "Listings portal for properties in Pátzcuaro and the surrounding area, from owners and real estate agencies. It is not a real estate agency and charges no commission."
       : "Portal de anuncios de propiedades en Pátzcuaro y alrededores, de dueños e inmobiliarias. No es una inmobiliaria ni cobra comisión.",
