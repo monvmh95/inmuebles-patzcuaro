@@ -168,7 +168,7 @@ export async function POST(req: Request) {
   const t0 = Date.now();
   async function generate(fixes?: string[]): Promise<Draft | null> {
     const extra = fixes?.length ? `\n<correcciones>\nTu borrador anterior tuvo estos problemas; corrígelos sin añadir hechos nuevos:\n${fixes.map((f) => `- ${f}`).join("\n")}\n</correcciones>` : "";
-    const call = (model?: string, timeoutMs = 38_000) => callClaude({ system, content: [...photoBlocks, { type: "text", text: sourceText + dir + extra }], maxTokens: 2200, timeoutMs, model });
+    const call = (model?: string, timeoutMs = 38_000) => callClaude({ system, content: [...photoBlocks, { type: "text", text: sourceText + dir + extra }], maxTokens: 4500, timeoutMs, model });
     // Si el modelo de redacción falla (nombre, cupo, saturación), se intenta con el modelo base para no dejar al usuario sin sugerencia.
     const out = await call(COPY_MODEL).catch((e) => { console.error("ia/sugerir: modelo de redacción falló, uso el base:", e instanceof Error ? e.message : e); return call(undefined, 20_000); });
     const draft = parseDraft(out);
@@ -185,7 +185,7 @@ export async function POST(req: Request) {
       const audit = await callClaude({
         system: AUDIT,
         content: [...photoBlocks, { type: "text", text: `${sourceText}\n<borrador>\nTítulo: ${j.titulo}\n\n${j.descripcion}\n</borrador>` }],
-        maxTokens: 400, timeoutMs: 15_000,
+        maxTokens: 800, timeoutMs: 15_000,
       });
       const a = parseJsonObject<{ ok?: boolean; problemas?: string[] }>(audit);
       if (a && a.ok === false && Array.isArray(a.problemas) && a.problemas.length && Date.now() - t0 < 30_000) {

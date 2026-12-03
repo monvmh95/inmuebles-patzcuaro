@@ -20,12 +20,13 @@ export async function callClaude(opts: { system: string; content: Block[]; maxTo
       body: JSON.stringify({ model: opts.model ?? AI_MODEL, max_tokens: opts.maxTokens, system: opts.system, messages: [{ role: "user", content: opts.content }], ...extra }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
     });
-  // Sin razonamiento interno: es redacción corta y el razonamiento puede gastar todo el límite de salida y dejar el texto vacío.
+  // Sin razonamiento interno: es redacción y el razonamiento puede gastar todo el límite de salida y cortar el texto.
+  // Cada modelo pide una forma distinta de apagarlo, así que se prueba "disabled" y, si lo rechaza, la que indique el error.
   let res = await post({ thinking: { type: "disabled" } });
   if (res.status === 400) {
     const detail = await res.text().catch(() => "");
-    console.error("IA 400 con thinking desactivado, reintento sin ese parámetro:", detail.slice(0, 400));
-    res = await post({});
+    console.error("IA 400 con thinking desactivado:", detail.slice(0, 300));
+    res = await post(detail.includes("between_tools") ? { thinking: { type: "between_tools" } } : {});
   }
   if (!res.ok) {
     console.error("IA error", res.status, (await res.text().catch(() => "")).slice(0, 400));
@@ -33,9 +34,13 @@ export async function callClaude(opts: { system: string; content: Block[]; maxTo
   }
   const j = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: unknown };
   const text = (j.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
-  if (j.stop_reason === "max_tokens") console.warn("IA cortada por max_tokens:", JSON.stringify({ model: AI_MODEL, maxTokens: opts.maxTokens, usage: j.usage }));
+  if (j.stop_reason === "max_tokens") {
+    // Un texto cortado a media frase nunca se entrega como si estuviera completo.
+    console.error("IA cortada por max_tokens:", JSON.stringify({ model: opts.model ?? AI_MODEL, maxTokens: opts.maxTokens, usage: j.usage }));
+    throw new Error("IA cortada: respuesta incompleta");
+  }
   if (!text) {
-    console.error("IA respuesta sin texto:", JSON.stringify({ model: AI_MODEL, stop_reason: j.stop_reason, blocks: (j.content ?? []).map((b) => b.type), usage: j.usage }));
+    console.error("IA respuesta sin texto:", JSON.stringify({ model: opts.model ?? AI_MODEL, stop_reason: j.stop_reason, blocks: (j.content ?? []).map((b) => b.type), usage: j.usage }));
     throw new Error("IA vacía");
   }
   return text;
