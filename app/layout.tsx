@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { CITY, SITE_NAME, SITE_URL, STATE } from "@/lib/config";
 import { JsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
@@ -90,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <JsonLd data={organizationJsonLd(lang)} />
           <JsonLd data={websiteJsonLd(lang)} />
         </LangProvider>
+        {process.env.NEXT_PUBLIC_GA_ID ? <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} /> : null}
       </body>
     </html>
   );
