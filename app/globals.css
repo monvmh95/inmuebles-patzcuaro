@@ -415,3 +415,7 @@ html, body { overflow-x: clip; }
 .ev-when { margin: 0 0 6px; font-weight: 600; }
 .ev-facts { display: grid; gap: 10px; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .ev-facts > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; } .ev-facts dt { font-weight: 600; } .ev-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Editar fotos en Mis anuncios */
+.photo-edit { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.photo-edit legend { font-weight: 600; padding: 0 6px; }

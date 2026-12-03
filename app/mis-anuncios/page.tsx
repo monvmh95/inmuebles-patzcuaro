@@ -31,7 +31,7 @@ export default async function MisAnuncios() {
   const items: MyItem[] = rows.map((r) => ({
     blocked: blockedRows.filter((b) => Number(b.property_id) === Number(r.id)).map((b) => b.d),
     slug: r.slug, title: r.title, description: r.description, price: r.price, whatsapp: r.whatsapp, status: r.status, operation: r.operation,
-    views: r.views, wa_clicks: r.wa_clicks, photo: r.photos?.[0] ?? null,
+    views: r.views, wa_clicks: r.wa_clicks, photo: r.photos?.[0] ?? null, photos: r.photos ?? [],
     expires: formatDate(new Date(new Date(r.confirmed_at).getTime() + 90 * 86_400_000)),
     edited: Boolean(r.edited_at && Date.now() - new Date(r.edited_at).getTime() < 7 * 86_400_000),
   }));

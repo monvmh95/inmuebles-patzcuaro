@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getSession } from "@/lib/account";
 import { query } from "@/lib/db";
 import { normalizeMxPhone } from "@/lib/util";
+import { MAX_PHOTOS } from "@/lib/config";
+import { del } from "@vercel/blob";
 
 export const runtime = "nodejs";
 
@@ -14,6 +16,8 @@ const edit = z.object({
   description: z.string().trim().min(30, "Describe la propiedad con al menos 30 caracteres").max(3000),
   price: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(2_000_000_000).nullable()),
   whatsapp: z.string().trim().min(8).max(25),
+  photos: z.array(z.string().url().max(300)).max(MAX_PHOTOS)
+    .refine((a) => a.every((u) => /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(u)), "Foto inválida").optional(),
 });
 
 type Ctx = { params: Promise<{ slug: string }> };
@@ -28,14 +32,28 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const d = parsed.data;
   const phone = normalizeMxPhone(d.whatsapp);
   if (!phone) return NextResponse.json({ error: "El WhatsApp debe tener 10 dígitos (ej. 434 123 4567)." }, { status: 400 });
+  const cur = await query<{ photos: string[] }>(`SELECT photos FROM properties WHERE slug=$1 AND email_norm=$2 AND status <> 'archived'`, [slug, s.email_norm]);
+  if (!cur.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+  const before = cur[0].photos ?? [];
+  const next = d.photos ? [...new Set(d.photos)] : before;
+  // Solo se vuelve a revisar si entran fotos nuevas; quitar o reordenar no necesita revisión.
+  const addedPhotos = next.some((u) => !before.includes(u));
   const r = await query(
-    `UPDATE properties SET title=$3, description=$4, price=$5, whatsapp=$6, edited_at=now(),
-            status = CASE WHEN status='rejected' OR (status='approved' AND (title <> $3 OR description <> $4 OR whatsapp <> $6)) THEN 'pending' ELSE status END
+    `UPDATE properties SET title=$3, description=$4, price=$5, whatsapp=$6, photos=$7::jsonb, edited_at=now(),
+            status = CASE WHEN status='rejected' OR (status='approved' AND (title <> $3 OR description <> $4 OR whatsapp <> $6 OR $8::boolean)) THEN 'pending' ELSE status END
       WHERE slug=$1 AND email_norm=$2 AND status <> 'archived' RETURNING id, status`,
-    [slug, s.email_norm, d.title, d.description, d.price, phone],
+    [slug, s.email_norm, d.title, d.description, d.price, phone, JSON.stringify(next), addedPhotos],
   );
   if (!r.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   if ((r[0] as { status?: string }).status === "pending") after(() => notifyAdmin("Anuncio editado: por aprobar de nuevo", d.title));
+  // Las fotos quitadas se borran del almacenamiento (si falla, no afecta al usuario).
+  const removed = before.filter((u) => !next.includes(u));
+  if (removed.length && process.env.BLOB_READ_WRITE_TOKEN) {
+    // Nunca se borra una foto que otro anuncio también use.
+    const shared = await query<{ u: string }>(`SELECT DISTINCT u FROM properties p, jsonb_array_elements_text(p.photos) u WHERE p.slug <> $1 AND u = ANY($2::text[])`, [slug, removed]).catch(() => []);
+    const gone = removed.filter((u) => !shared.some((x) => x.u === u));
+    if (gone.length) after(() => del(gone).catch(() => {}));
+  }
   revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

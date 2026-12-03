@@ -2,10 +2,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Calendar from "./Calendar";
+import { compressPhoto } from "@/lib/compress";
+import { MAX_PHOTOS } from "@/lib/config";
 
 export type MyItem = {
   slug: string; title: string; description: string; price: number | null; whatsapp: string; status: string; operation: string;
-  views: number; wa_clicks: number; photo: string | null; expires: string; edited: boolean; blocked: string[];
+  views: number; wa_clicks: number; photo: string | null; photos: string[]; expires: string; edited: boolean; blocked: string[];
 };
 const STATUS: Record<string, string> = { pending: "En revisión", approved: "Publicado", rejected: "No aprobado", archived: "Dado de baja" };
 const money = (n: number | null, op: string) => (n == null ? "Precio a tratar" : `$${n.toLocaleString("en-US")} MXN${op === "renta" ? " /mes" : op === "hospedaje" ? " /noche" : ""}`);
@@ -19,14 +21,36 @@ function Card({ it }: { it: MyItem }) {
   const [desc, setDesc] = useState(it.description);
   const [price, setPrice] = useState(it.price == null ? "" : String(it.price));
   const [wa, setWa] = useState(it.whatsapp);
+  const [photos, setPhotos] = useState<string[]>(it.photos ?? []);
+  const [uploading, setUploading] = useState(false);
+  const photosChanged = JSON.stringify(photos) !== JSON.stringify(it.photos ?? []);
+  async function addPhotos(files: FileList | null) {
+    if (!files) return;
+    setMsg(""); setUploading(true);
+    try {
+      for (const f of Array.from(files)) {
+        if (photos.length >= MAX_PHOTOS) break;
+        const blob = await compressPhoto(f);
+        const fd = new FormData();
+        fd.append("file", new File([blob], "foto.jpg", { type: "image/jpeg" }));
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "No se pudo subir la foto");
+        setPhotos((prev) => (prev.length < MAX_PHOTOS ? [...prev, j.url] : prev));
+      }
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Error al subir la foto"); }
+    finally { setUploading(false); }
+  }
+  const makeMain = (i: number) => setPhotos((p) => [p[i], ...p.filter((_, k) => k !== i)]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
-    const res = await fetch(`/api/cuenta/anuncios/${it.slug}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: desc, price, whatsapp: wa }) });
+    const res = await fetch(`/api/cuenta/anuncios/${it.slug}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: desc, price, whatsapp: wa, photos }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setMsg(j.error || "No se pudo guardar.");
-    setEditing(false); setMsg(it.status === "rejected" ? "Listo, lo mandamos a revisión otra vez." : "Cambios guardados."); router.refresh();
+    const added = photos.some((u) => !(it.photos ?? []).includes(u));
+    setEditing(false); setMsg(it.status === "rejected" ? "Listo, lo mandamos a revisión otra vez." : added && it.status === "approved" ? "Cambios guardados. Como agregaste fotos nuevas, las revisamos antes de mostrar el anuncio otra vez." : "Cambios guardados."); router.refresh();
   }
   async function act(action: "renew" | "archive") {
     if (action === "archive" && !confirm("¿Dar de baja este anuncio? Dejará de mostrarse.")) return;
@@ -103,8 +127,25 @@ function Card({ it }: { it: MyItem }) {
           <label>Precio (MXN)<input inputMode="numeric" value={price ? Number(price).toLocaleString("en-US") : ""} onChange={(e) => setPrice(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))} placeholder="Vacío = a tratar" />
             <small className="muted">{price ? `= $${Number(price).toLocaleString("en-US")} MXN` : "Aparecerá como “Precio a tratar”."}</small></label>
           <label>WhatsApp<input value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" required /></label>
+          <fieldset className="photo-edit">
+            <legend>Fotos ({photos.length} de {MAX_PHOTOS})</legend>
+            <div className="thumbs">
+              {photos.map((u, idx) => (
+                <div key={u} className="thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt={`Foto ${idx + 1}`} draggable={false} />
+                  {idx === 0 && <span className="thumb-main">Principal</span>}
+                  {idx > 0 && <button type="button" className="thumb-star" title="Hacer principal" aria-label={`Hacer principal la foto ${idx + 1}`} onClick={() => makeMain(idx)}>★</button>}
+                  <button type="button" aria-label={`Quitar foto ${idx + 1}`} onClick={() => setPhotos((p) => p.filter((x) => x !== u))}>×</button>
+                </div>
+              ))}
+            </div>
+            {photos.length === 0 && <p className="muted small" style={{ margin: "0 0 8px" }}>Este anuncio no tiene fotos. Los anuncios con fotos reciben muchas más visitas.</p>}
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading || photos.length >= MAX_PHOTOS} onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} aria-label="Agregar fotos" />
+            <small className="muted">{uploading ? "Subiendo fotos…" : "Toca ★ para elegir la principal y × para quitar una foto. Los cambios se guardan con el botón de abajo. Si agregas fotos nuevas, las revisamos otra vez."}</small>
+          </fieldset>
           <label>Descripción<textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={8} minLength={30} maxLength={3000} required /></label>
-          <button className="btn btn-small" disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</button>
+          <button className="btn btn-small" disabled={busy || uploading}>{busy ? "Guardando…" : photosChanged ? "Guardar cambios y fotos" : "Guardar cambios"}</button>
         </form>
       )}
       {msg && <p className="ok small" role="status" style={{ margin: 0 }}>{msg}</p>}
