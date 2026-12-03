@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ga } from "@/lib/ga";
 import { MAX_PHOTOS, OPERATIONS, typesForOp, type Operation, type PropType } from "@/lib/config";
 import { opLabel, typeLabel, localizePath } from "@/lib/i18n";
 import { useLang } from "./LangProvider";
@@ -56,6 +57,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState("");
   const [cool, setCool] = useState(0);
+  useEffect(() => { ga("publish_start"); }, []);
   useEffect(() => {
     const load = async (tries: number): Promise<void> => {
       try {
@@ -293,6 +295,7 @@ export default function PublishForm({ photosEnabled, aiEnabled = false }: { phot
       if (res.status === 401) setAcct((a) => (a ? { ...a, email: null } : a));
       return setError(j.error || t("No se pudo publicar. Revisa los datos.", "Could not publish. Please check the data."));
     }
+    ga("publish_complete", { operation: String(body.operation || ""), owner_kind: String(body.owner_kind || "") });
     setDone({ manageUrl: j.manageUrl });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

@@ -116,6 +116,18 @@ const SCHEMA = [
       ALTER TABLE properties ADD CONSTRAINT properties_type_check3 CHECK (type IN ('casa','departamento','terreno','local','cuarto','bodega','huerta','hotel','posada','cabana','hostal','glamping'));
     END IF;
   EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+  `CREATE TABLE IF NOT EXISTS listing_events (
+    id            BIGSERIAL PRIMARY KEY,
+    property_id   BIGINT NOT NULL,
+    agency_id     BIGINT,
+    type          TEXT NOT NULL CHECK (type IN ('view','wa_click','phone_click')),
+    lang          TEXT NOT NULL DEFAULT 'es',
+    country       TEXT,
+    referrer_host TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_listing_events_prop ON listing_events (property_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_listing_events_agency ON listing_events (agency_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS colonia_content (
     colonia_slug TEXT PRIMARY KEY,
     name         TEXT NOT NULL,

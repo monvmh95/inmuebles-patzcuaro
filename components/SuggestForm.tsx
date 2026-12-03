@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ga } from "@/lib/ga";
 
 export default function SuggestForm({ initialKind = "idea" }: { initialKind?: string }) {
   const [kind, setKind] = useState(initialKind);
@@ -16,6 +17,7 @@ export default function SuggestForm({ initialKind = "idea" }: { initialKind?: st
       const res = await fetch("/api/sugerencias", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, message, contact, website }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "No se pudo enviar.");
+      if (kind === "inmobiliaria") ga("agency_lead_submit");
       setDone(true);
     } catch (x) { setErr(x instanceof Error ? x.message : "No se pudo enviar."); }
     finally { setBusy(false); }

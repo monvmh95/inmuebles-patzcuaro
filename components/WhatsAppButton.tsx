@@ -1,11 +1,16 @@
 "use client";
-import { useT } from "./LangProvider";
+import { useLang, useT } from "./LangProvider";
+import { ga } from "@/lib/ga";
 
-export default function WhatsAppButton({ slug, href, label }: { slug: string; href: string; label?: string }) {
+type GaParams = { listing_id: string; publisher: string; operation: string; property_type: string; colonia_slug: string };
+
+export default function WhatsAppButton({ slug, href, label, ga: gaParams }: { slug: string; href: string; label?: string; ga?: GaParams }) {
   const t = useT();
+  const lang = useLang();
   function track() {
+    ga("whatsapp_click", { ...gaParams, lang });
     try {
-      const data = JSON.stringify({ slug });
+      const data = JSON.stringify({ slug, type: "wa_click", lang });
       if (navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([data], { type: "application/json" }));
       else fetch("/api/track", { method: "POST", body: data, keepalive: true, headers: { "content-type": "application/json" } });
     } catch {}

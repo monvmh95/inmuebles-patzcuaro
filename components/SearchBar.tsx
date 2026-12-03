@@ -1,4 +1,5 @@
 "use client";
+import { ga } from "@/lib/ga";
 import { useEffect, useRef, useState } from "react";
 import { OPERATIONS, typesForOp, type Operation } from "@/lib/config";
 import { opLabel, typePlural } from "@/lib/i18n";
@@ -35,6 +36,7 @@ export default function SearchBar({ op, type, colonia, max, min, lake, colonias 
   function remember(e: React.FormEvent<HTMLFormElement>) {
     try {
       const fd = new FormData(e.currentTarget);
+      ga("search", { operation: String(fd.get("op") || ""), property_type: String(fd.get("type") || ""), zone: String(fd.get("colonia") || ""), lake_view: fd.get("lake") === "1" });
       localStorage.setItem("inm_search", JSON.stringify({ op: fd.get("op") || "", type: fd.get("type") || "", colonia: fd.get("colonia") || "", lake: fd.get("lake") === "1" }));
     } catch {}
   }

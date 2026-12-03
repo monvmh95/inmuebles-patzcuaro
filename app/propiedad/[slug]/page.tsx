@@ -1,5 +1,4 @@
 import L from "@/components/L";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import type { Metadata } from "next";
@@ -20,9 +19,10 @@ import { translateText, localizeTitles } from "@/lib/ai";
 import { query } from "@/lib/db";
 import { featureLabel } from "@/lib/features";
 import { getBlockedDates, getBySlug, listProperties } from "@/lib/properties";
+import { recordListingEvent, trackContext } from "@/lib/track";
 import { breadcrumbJsonLd, JsonLd, propertyJsonLd, propertyMetaTitle, propertyTitle } from "@/lib/seo";
 import { safe } from "@/lib/safe";
-import { formatDate, formatPrice, isBot, pricePerM2, timeAgo, whatsappUrl } from "@/lib/util";
+import { formatDate, formatPrice, pricePerM2, timeAgo, whatsappUrl } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
 
@@ -54,10 +54,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
   const tx = { title: trTitle.text, description: trDesc.text };
   const machine = trTitle.translated || trDesc.translated;
 
-  const ua = (await headers()).get("user-agent");
-  if (!isBot(ua)) after(async () => { await query(`UPDATE properties SET views = views + 1 WHERE id = $1`, [p.id]).catch(() => {}); });
+  const tctx = await trackContext();
+  if (tctx) after(async () => {
+    await query(`UPDATE properties SET views = views + 1 WHERE id = $1`, [p.id]).catch(() => {});
+    await recordListingEvent(p.id, "view", lang, tctx).catch(() => {});
+  });
 
   const similar = await localizeTitles((await safe(() => listProperties({ operation: p.operation, colonia_slug: p.colonia_slug, limit: 4 }), [])).filter((x) => x.id !== p.id).slice(0, 3), lang);
+  const ga = { listing_id: p.slug, publisher: p.owner_kind === "dueno" ? "dueno" : "agente", operation: p.operation, property_type: p.type, colonia_slug: p.colonia_slug };
   const wa = whatsappUrl(p.whatsapp, `Hola, vi tu anuncio "${p.title}" en Inmuebles Pátzcuaro y me interesa. ¿Sigue disponible?${lang === "en" ? " (Message sent from the English site; I may write in English.)" : ""}`);
   const typeSlug = TYPES[p.type].slug;
   const lodging = p.operation === "hospedaje";
@@ -68,7 +72,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
       <style>{`.main{padding-bottom:110px}@media(min-width:900px){.main{padding-bottom:56px}}`}</style>
       <div className="sticky-cta">
         <span className="sticky-price">{formatPrice(p.price, p.operation, lang)}</span>
-        <WhatsAppButton slug={p.slug} href={wa} />
+        <WhatsAppButton slug={p.slug} href={wa} ga={ga} />
       </div>
       <nav className="crumbs" aria-label={t("Migas de pan", "Breadcrumb")}>
         <L href="/">{t("Inicio", "Home")}</L> › <L href={`/${p.operation}`}>{opLabel(lang, p.operation)}</L> ›{" "}
@@ -137,7 +141,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
             </ul>
             {lodging
               ? <LodgingBooking slug={p.slug} title={tx.title} phone={p.whatsapp} blocked={blocked} maxGuests={p.max_guests ?? null} minNights={p.min_nights ?? null} lang={lang} />
-              : <WhatsAppButton slug={p.slug} href={wa} />}
+              : <WhatsAppButton slug={p.slug} href={wa} ga={ga} />}
             <div className="tip">
               <strong>{t("Antes de pagar:", "Before paying:")}</strong> {lodging
                 ? t("confirma por llamada o videollamada que el lugar existe y que quien te atiende es el anfitrión, revisa fotos recientes y no hagas anticipos a desconocidos. Acuerda por escrito precio, fechas y política de cancelación.", "confirm by call or video call that the place exists and that the person answering is the host, check recent photos, and do not send deposits to strangers. Agree on price, dates and the cancellation policy in writing.")
